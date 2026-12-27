@@ -85,7 +85,8 @@ drone, and a map of the flown path. Right: the drone's camera with the gate corn
 
 The drone is **not told where the gates are**. It only knows how many gates a lap has and how large the
 opening is (1.5 m). It takes off, finds the gates with its camera, builds a map of them while flying, and plans a
-smooth path through each one.
+smooth path through each one. On the `a2rl` track it also gets
+[rough hints](#indoor-arena).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -290,19 +291,27 @@ test it touched the ground at about 4.5 m/s.
 
 ### Indoor Arena
 
-`track:=a2rl` is an 11-gate course in an indoor hall made in Blender, with purple gates and a split-S. The
-detector recognizes these gates, but the drone cannot work out their order yet: the nearest gate ahead is often not the
-next one. So read the gate positions from the track file:
+`track:=a2rl` is an 11-gate course in an indoor hall made in Blender, with purple gates and a split-S:
 
 ```sh
-./dronectl sim track:=a2rl                     # terminal 1
-./dronectl race track:=a2rl vision:=false      # terminal 2
+./dronectl sim track:=a2rl nav:=vio     # terminal 1
+./dronectl race track:=a2rl             # terminal 2
 ```
 
-The drone passed every gate at `speed` and `max_accel` 5 and 6, 8 and 8 (also over 2 laps), and 11 and 11, both with GPS
-and with `nav:=vio`. The smallest clearance was 0.12 m with GPS. With `nav:=vio` it was 0.13 m at 5 m/s, 0.03 m at 8 m/s,
-and slightly below zero at 11 m/s, so the propellers may have touched a frame. Without gate detection, nothing corrects
-the drift of the VIO position.
+The nearest gate ahead is often not the next one here. So on this track the drone is given hints: the order of the gates
+and their positions rounded to 1 m, up to 0.9 m off. The camera measures the exact position of each gate during the flight.
+
+Races on camera and IMU only (27 December 2026):
+
+| `speed` and `max_accel` | Runs | Gates passed | Median time (s) | Smallest clearance |
+|---|---|---|---|---|
+| 5 and 6 | 2 | 22/22 | 35.3 | 0.34 m |
+| 5 and 6, 2 laps | 1 | 22/22 | 75.7 | 0.31 m |
+| 8 and 8 | 2 | 22/22 | 25.5 | 0.37 m |
+| 11 and 11 | 1 | 11/11 | 22.1 | 0.07 m |
+
+With `vision:=false` the gate positions come from the track file. Then nothing corrects the drift of the VIO position, and
+the smallest clearance at 8 m/s was only 0.03 m.
 
 ### Automated Trials
 
@@ -340,6 +349,9 @@ that their frames touch. The opening that is closer to the drone's height is flo
 
 A track can also use a finished world: set `world: <file>.sdf`, a file in `sim/worlds`. Its gates must match the `gates`
 list, because the referee only reads that list. With `vision:=false` the drone flies the gates in the listed order.
+
+If the nearest gate ahead is not always the next one, set `hints: true`. The drone then gets the order of the gates and
+their rounded positions, and still measures the exact positions with its camera.
 
 ### Retraining the Detector
 

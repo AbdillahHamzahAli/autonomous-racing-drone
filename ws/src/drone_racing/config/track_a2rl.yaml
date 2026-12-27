@@ -2,6 +2,7 @@
 # Format sama dengan config/track_*.yaml: ENU, meter; drone mulai di (0, 0) menghadap +x; yaw = arah terbang.
 # Salinan dari world/track_a2rl.yaml; aula dan gate-nya dibuat di Blender (world/scripts/export_arena.py).
 name: a2rl
+hints: true         # gate berikutnya sering bukan yang terdekat, jadi drone diberi urutan dan perkiraan letaknya
 world: arena.sdf    # sim/worlds/arena.sdf dipakai apa adanya, termasuk gate-nya
 gate:
   inner: 1.5      # lubang gate

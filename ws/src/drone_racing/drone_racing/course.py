@@ -14,7 +14,7 @@ class Course:
 
     Gate bertumpuk: jika lubang atas dilewati lebih dulu, berikutnya lubang di bawahnya dari arah sebaliknya (split-S).
 
-    ordered: id dan arah gate berasal dari file lintasan, jadi urutannya 0, 1, 2, ... tanpa menebak.
+    ordered: id dan arah gate sudah mengikuti lintasan (dari file atau petunjuk), jadi urutannya 0, 1, 2, ... tanpa menebak.
     """
 
     def __init__(self, gate_count, laps, ordered=False):
@@ -30,7 +30,7 @@ class Course:
 
     def oriented(self, gate_id, gate):
         """Gate dengan arah terbang yang direncanakan. Arah di peta bisa terbalik karena dilihat dari belakang."""
-        return _facing(gate, _direction(self.yaws[gate_id])) if gate_id in self.yaws else gate
+        return facing(gate, _direction(self.yaws[gate_id])) if gate_id in self.yaws else gate
 
     def upcoming(self, gates, position, heading, count=3, committed=None):
         """Daftar (id, gate) berikutnya, paling banyak `count`. `committed` = target yang tidak boleh diganti."""
@@ -59,7 +59,7 @@ class Course:
                     if nxt is None:
                         break
                     toward = gates[nxt].center - origin
-                self.yaws[nxt] = _facing(gates[nxt], toward).yaw
+                self.yaws[nxt] = facing(gates[nxt], toward).yaw
             gate = self.oriented(nxt, gates[nxt])
             result.append((nxt, gate))
             origin, forward = gate.center, gate.normal
@@ -97,7 +97,7 @@ def _direction(yaw):
     return np.array([math.cos(yaw), math.sin(yaw), 0.0])
 
 
-def _facing(gate, toward):
+def facing(gate, toward):
     """Gate yang sama, dilewati searah `toward`."""
     return gate if gate.normal @ toward >= 0 else Gate(gate.center, wrap(gate.yaw + math.pi))
 

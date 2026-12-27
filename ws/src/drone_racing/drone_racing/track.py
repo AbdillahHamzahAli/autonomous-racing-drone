@@ -35,6 +35,7 @@ class Track:
     bar: float
     depth: float
     gates: tuple
+    hints: bool = False  # drone diberi urutan dan perkiraan letak gate (hints.py)
     world: str = ''      # world jadi di sim/worlds; kosong = dibuat dari daftar gate
 
 
@@ -43,4 +44,4 @@ def load_track(path):
         data = yaml.safe_load(f)
     gates = tuple(Gate(np.array(g['pos'], dtype=float), math.radians(g['yaw'])) for g in data['gates'])
     return Track(data['name'], data['gate']['inner'], data['gate']['bar'], data['gate']['depth'], gates,
-                 data.get('world', ''))
+                 data.get('hints', False), data.get('world', ''))

@@ -22,10 +22,13 @@ def setup(context):
     laps = int(arg('laps'))
     vision = arg('vision').lower() in ('true', '1')
     sim_time = {'use_sim_time': True}
+    track = load_track(track_file)
+    hints = vision and track.hints
     actions = [
         Node(package='drone_racing', executable='racer', output='screen', parameters=[sim_time, {
             'speed': float(arg('speed')), 'max_accel': float(arg('max_accel')), 'laps': laps,
-            'gate_count': len(load_track(track_file).gates), 'ordered': not vision}]),
+            'gate_count': len(track.gates), 'ordered': not vision or hints,
+            'hints': track_file if hints else ''}]),
         Node(package='drone_racing', executable='referee', output='screen', parameters=[sim_time, {
             'track': track_file, 'laps': laps, 'report': arg('report')}]),
     ]
