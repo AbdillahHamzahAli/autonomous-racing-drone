@@ -296,9 +296,10 @@ not recognize these gates yet, so read their positions from the track file:
 ./dronectl race track:=a2rl vision:=false      # terminal 2
 ```
 
-With GPS the drone passed every gate at `speed` and `max_accel` 5 and 6, 8 and 8 (also over 2 laps), and 11 and 11, with a
-smallest clearance of 0.12 m. `nav:=vio` is not reliable here: at 8 m/s the estimated height was several meters off and
-the drone hit the ceiling net.
+The drone passed every gate at `speed` and `max_accel` 5 and 6, 8 and 8 (also over 2 laps), and 11 and 11, both with GPS
+and with `nav:=vio`. The smallest clearance was 0.12 m with GPS. With `nav:=vio` it was 0.13 m at 5 m/s, 0.03 m at 8 m/s,
+and slightly below zero at 11 m/s, so the propellers may have touched a frame. Without gate detection, nothing corrects
+the drift of the VIO position.
 
 ### Automated Trials
 
@@ -369,6 +370,8 @@ nothing is labeled by hand. The random worlds include stacked gates.
   The cut positions are measured for this file, so another 3D model needs its own values.
 - OpenVINS officially supports ROS 2 only up to Humble. `docker/Dockerfile` patches it for Jazzy, and also makes it
   publish its position before the drone first moves, because PX4 needs a position to take off.
+- OpenVINS treats the drone as standing still while the image barely moves (`zupt_max_disparity`). In a large hall a
+  vertical takeoff moves the image very little, so the limit is 0.05 pixels. At 0.5 the height was 3.4 m off within 4 s.
 - PX4 reads `/model/<name>/odometry_with_covariance` from Gazebo as external vision. The referee's odometry plugin
   must not use that topic, or `nav:=vio` would fly on the true position. A test checks this.
 - The split-S needs a faster descent and more tilt than PX4 allows by default, so `sim.launch.py` raises
