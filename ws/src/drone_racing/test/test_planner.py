@@ -58,3 +58,22 @@ def test_single_segment_matches_boundaries():
     pos, vel, acc = traj.sample(2.0)
     assert np.allclose(pos, [1, 0, 0]) and np.allclose(vel, 0) and np.allclose(acc, 0)
     assert math.isclose(traj.sample(1.0)[0][0], 0.5)
+
+
+SPLITS = load_track(Path(__file__).parents[1] / 'config' / 'track_splits.yaml')
+
+
+@pytest.mark.parametrize('v_max, a_max', [(5.0, 6.0), (8.0, 8.0), (11.0, 11.0)])
+def test_split_s_turns_back_behind_the_stack(v_max, a_max):
+    before, top, bottom, after = SPLITS.gates[1:5]
+    traj = plan_through_gates(before.center, 3 * before.normal, np.zeros(3), [top, bottom, after], v_max, a_max)
+    assert traj.max_acceleration() <= a_max
+    start, end = traj.times[1], traj.times[2]
+    assert end - start < 2.1
+    turn = np.array([traj.sample(t)[0] for t in np.linspace(start, end, 200)])
+    depth = (turn - top.center) @ top.normal
+    assert depth.min() > -1e-6 and 1.5 < depth.max() < 4.0     # seluruhnya di belakang tumpukan
+    assert turn[:, 2].min() > bottom.center[2] - 0.1           # tidak menukik lebih rendah dari lubang bawah
+    for t, gate in ((start, top), (end, bottom)):
+        pos, vel, _ = traj.sample(t)
+        assert np.allclose(pos, gate.center) and vel @ gate.normal > 3.0

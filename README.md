@@ -158,6 +158,19 @@ One step (1 m/s) faster, at least one of up to five races failed on every track,
 The accelerometer logs of the 30 races in this table show no collisions. The motors never used more than 20% of their
 thrust. The limit is how closely the drone follows its path: it reaches the requested acceleration about 0.2 s late.
 
+The `splits` track (27 December 2026) contains a split-S: the drone flies through the upper opening of a double gate, dives
+while turning back, and returns through the lower opening in the opposite direction.
+
+| Position source | `speed` and `max_accel` | Runs | Gates passed | Upper to lower opening (s) | Smallest clearance |
+|---|---|---|---|---|---|
+| GPS | 5 and 6 | 2 | 14/14 | 2.1-2.2 | 0.31 m |
+| GPS | 8 and 8 | 1 | 7/7 | 1.9 | 0.36 m |
+| GPS | 11 and 11 | 3 | 21/21 | 1.7-1.8 | 0.19 m |
+| camera + IMU | 5 and 6 | 1 | 7/7 | 2.2 | 0.46 m |
+| camera + IMU, 3 laps | 5 and 6 | 1 | 21/21 | not recorded | 0.31 m |
+| camera + IMU | 8 and 8 | 1 | 7/7 | 2.0 | 0.37 m |
+| camera + IMU | 11 and 11 | 2 | 14/14 | 1.5-1.6 | 0.28 m |
+
 On images from worlds it was not trained on, the detector reaches a corner mAP50 of 0.973 on 240 images of separate
 gates and 0.984 on 120 images that include stacked gates. It takes 11-13 ms per
 image on an RTX 3050 Laptop GPU.
@@ -248,7 +261,7 @@ To race again, stop `sim` with Ctrl+C and start it again, so the drone returns t
 | `speed:=3.0` | `5.0` | cruise speed, m/s |
 | `max_accel:=5.0` | `6.0` | acceleration limit of the path, m/s² |
 | `laps:=2` | `1` | number of laps |
-| `track:=slalom` | `oval` | `oval`, `slalom`, or `stacked`; pass the same value to `sim` |
+| `track:=slalom` | `oval` | `oval`, `slalom`, `stacked`, or `splits`; pass the same value to `sim` |
 | `vision:=false` | `true` | read gate positions from the track file, for debugging |
 
 Run `./dronectl help` for all commands. The command-line output is in Indonesian.
@@ -299,8 +312,12 @@ and `race`. The Gazebo world is generated from that file. Keep gates at least 3 
 visible after passing the previous one.
 
 Two gates may also be stacked, as in `track_stacked.yaml`: same x and y, with the upper gate 2 m above the lower one so
-that their frames touch. Place the other gates so that the drone turns around before it flies through the second
-opening. It cannot fly through both openings in a row.
+that their frames touch. The opening that is closer to the drone's height is flown first:
+
+- **Lower opening first:** place the other gates so that the drone turns around before it reaches the upper opening.
+- **Upper opening first:** the drone turns back right behind the gate and returns through the lower opening (split-S), as
+  in `track_splits.yaml`. List the lower gate directly after the upper one with the opposite `yaw`, and keep about 4 m
+  free behind them.
 
 ### Retraining the Detector
 
@@ -336,6 +353,9 @@ nothing is labeled by hand. The random worlds include stacked gates.
   publish its position before the drone first moves, because PX4 needs a position to take off.
 - PX4 reads `/model/<name>/odometry_with_covariance` from Gazebo as external vision. The referee's odometry plugin
   must not use that topic, or `nav:=vio` would fly on the true position. A test checks this.
+- The split-S needs a faster descent and more tilt than PX4 allows by default, so `sim.launch.py` raises
+  `MPC_Z_VEL_MAX_DN` and `MPC_TILTMAX_AIR` and turns off `MPC_ACC_DECOUPLE`. The drone does not fly upside down: PX4
+  position control cannot tilt beyond 89°.
 - PX4 saves its parameters between sessions, so each `nav` mode in `sim.launch.py` sets every parameter it relies on.
 - The PX4 version and the `px4_msgs` branch in `docker/Dockerfile` must match.
 - The world is placed in Jakarta because magnetic declination there is close to zero. At PX4's default location

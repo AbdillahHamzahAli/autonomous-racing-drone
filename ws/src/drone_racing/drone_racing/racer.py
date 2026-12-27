@@ -199,11 +199,11 @@ class Racer(Node):
         if self.plan_ids and self.plan_ids[0] in self.gates and \
                 np.linalg.norm(self.gates[self.plan_ids[0]].center - self.ref_pos) < COMMIT_DISTANCE:
             committed = self.plan_ids[0]
-        ids = self.course.upcoming(self.gates, self.ref_pos, heading, committed=committed)
-        if not ids:
+        route = self.course.upcoming(self.gates, self.ref_pos, heading, committed=committed)
+        if not route:
             self.plan_ids = []
             return
-        gates = [self.gates[i] for i in ids]
+        ids, gates = map(list, zip(*route))
         key = np.array([[*g.center, g.yaw] for g in gates])
         if ids == self.plan_ids and np.abs(key - self.plan_key).max() < 0.04:
             return
@@ -220,7 +220,7 @@ class Racer(Node):
         if not self.plan_ids or self.plan_ids[0] not in self.gates:
             return
         gate_id = self.plan_ids[0]
-        gate = self.gates[gate_id]
+        gate = self.course.oriented(gate_id, self.gates[gate_id])
         ahead = float((self.ref_pos - gate.center) @ gate.normal)
         if ahead < -0.1:
             self.approaching = gate_id
@@ -241,7 +241,7 @@ class Racer(Node):
                 target = math.atan2(offset[1], offset[0])
                 break
         if target is None and self.plan_ids[0] in self.gates:
-            target = self.gates[self.plan_ids[0]].yaw
+            target = self.course.oriented(self.plan_ids[0], self.gates[self.plan_ids[0]]).yaw
         if target is not None:
             step = np.clip(wrap(target - self.yaw), -YAW_RATE / RATE, YAW_RATE / RATE)
             self.yaw = wrap(self.yaw + step)

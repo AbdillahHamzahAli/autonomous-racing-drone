@@ -27,6 +27,8 @@ PX4_ENV = {
     'PX4_PARAM_SENS_GPS0_DELAY': '0',      # GPS simulasi tidak terlambat (bawaan PX4: 110 ms)
     'PX4_PARAM_MPC_XY_P': '1.8',           # lebih ketat mengikuti lintasan (bawaan 0.95)
     'PX4_PARAM_MPC_XY_VEL_P_ACC': '3.2',   # bawaan 1.8
+    # Untuk split-S: bawaan PX4 membatasi turun 1.5 m/s dan miring 45 derajat, serta melemahkan gaya mendatar saat menukik
+    'PX4_PARAM_MPC_Z_VEL_MAX_DN': '4.0', 'PX4_PARAM_MPC_TILTMAX_AIR': '75.0', 'PX4_PARAM_MPC_ACC_DECOUPLE': '0',
     'PX4_PARAM_COM_RCL_EXCEPT': '4',       # boleh offboard tanpa remote
 }
 
