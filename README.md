@@ -173,7 +173,9 @@ while turning back, and returns through the lower opening in the opposite direct
 | camera + IMU | 11 and 11 | 2 | 14/14 | 1.5-1.6 | 0.28 m |
 
 On images from worlds it was not trained on, the detector reaches a corner mAP50 of 0.973 on 240 images of separate
-gates and 0.984 on 120 images that include stacked gates. It takes 11-13 ms per
+gates, 0.981 on 120 images that include stacked gates, and 0.962 on 200 images of the purple arena gates. In a recorded
+flight on the `a2rl` track, which was not used for training, it found all 162 fully visible gates between 2.5 and 12 m
+away, and 232 of 283 between 12 and 25 m. It takes 11-13 ms per
 image on an RTX 3050 Laptop GPU.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -288,8 +290,9 @@ test it touched the ground at about 4.5 m/s.
 
 ### Indoor Arena
 
-`track:=a2rl` is an 11-gate course in an indoor hall made in Blender, with purple gates and a split-S. The detector does
-not recognize these gates yet, so read their positions from the track file:
+`track:=a2rl` is an 11-gate course in an indoor hall made in Blender, with purple gates and a split-S. The
+detector recognizes these gates, but the drone cannot work out their order yet: the nearest gate ahead is often not the
+next one. So read the gate positions from the track file:
 
 ```sh
 ./dronectl sim track:=a2rl                     # terminal 1
@@ -346,6 +349,14 @@ nothing is labeled by hand. The random worlds include stacked gates.
 ```sh
 ./dronectl dataset  # random worlds → data/gates
 ./dronectl train    # → models/gate_pose.pt
+```
+
+`./dronectl dataset --arena` places the purple gates at random in the indoor hall and writes to `data/gates_arena`. The
+included detector was trained on all gate types together. To add a gate type without losing the old ones, list every
+dataset in one YAML file and continue from the current model:
+
+```sh
+./dronectl train --data /project/data/gates_all.yaml --base gate_pose.pt --epochs 10
 ```
 
 ### Project Structure
