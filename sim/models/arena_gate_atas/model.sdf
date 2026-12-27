@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dibuat oleh scripts/export_arena.py dari arena.blend. Jangan diedit langsung. -->
+<sdf version="1.9">
+  <model name="arena_gate_atas">
+    <static>true</static>
+    <link name="link">
+      <visual name="visual">
+        <geometry><mesh><uri>model://arena_gate/gate.glb</uri></mesh></geometry>
+      </visual>
+      <collision name="atas"><pose>0.0000 0.0000 1.0500 0 0 0</pose><geometry><box><size>0.2000 2.7500 0.6000</size></box></geometry></collision>
+      <collision name="bawah"><pose>0.0000 0.0000 -1.0500 0 0 0</pose><geometry><box><size>0.2000 2.7500 0.6000</size></box></geometry></collision>
+      <collision name="kiri"><pose>0.0000 1.0500 0.0000 0 0 0</pose><geometry><box><size>0.2000 0.6000 1.5000</size></box></geometry></collision>
+      <collision name="kanan"><pose>0.0000 -1.0500 0.0000 0 0 0</pose><geometry><box><size>0.2000 0.6000 1.5000</size></box></geometry></collision>
+    </link>
+  </model>
+</sdf>

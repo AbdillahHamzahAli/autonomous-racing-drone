@@ -73,6 +73,14 @@ def test_order_and_direction_of_every_track(track, flipped):
         assert abs(wrap(gate.yaw - gates[gate_id].yaw)) < 1e-6
 
 
+@pytest.mark.parametrize('track', ['splits', 'a2rl'])
+def test_ordered_course_follows_track_file(track):
+    gates = gates_of(track)
+    route = Course(len(gates), 2, ordered=True).upcoming(gates, START, EAST, count=2 * len(gates))
+    assert [i for i, _ in route] == 2 * list(gates)
+    assert all(gate is gates[i] for i, gate in route)
+
+
 def test_split_s_direction_survives_map_flip():
     """Setelah berbalik, kamera melihat tumpukan dari belakang dan peta membalik arah kedua lubang."""
     gates = gates_of('splits')

@@ -13,11 +13,14 @@ class Course:
     """Lap pertama: gate terdekat di depan. Lap berikutnya: urutan yang sama seperti lap pertama.
 
     Gate bertumpuk: jika lubang atas dilewati lebih dulu, berikutnya lubang di bawahnya dari arah sebaliknya (split-S).
+
+    ordered: id dan arah gate berasal dari file lintasan, jadi urutannya 0, 1, 2, ... tanpa menebak.
     """
 
-    def __init__(self, gate_count, laps):
+    def __init__(self, gate_count, laps, ordered=False):
         self.gate_count = gate_count
         self.laps = laps
+        self.ordered = ordered
         self.passed = []   # id gate sesuai urutan dilewati
         self.yaws = {}     # id gate -> arah terbang yang direncanakan atau sudah diterbangkan
 
@@ -39,6 +42,10 @@ class Course:
             sequence = self.passed + [gate_id for gate_id, _ in result]
             if not result and committed in gates:
                 nxt = committed
+            elif self.ordered:
+                nxt = len(sequence) % self.gate_count
+                if nxt not in gates:
+                    break
             elif len(sequence) >= self.gate_count:
                 nxt = sequence[len(sequence) - self.gate_count]
                 if nxt not in gates:

@@ -57,6 +57,7 @@
       <a href="#usage">Usage</a>
       <ul>
         <li><a href="#flying-without-gps">Flying Without GPS</a></li>
+        <li><a href="#indoor-arena">Indoor Arena</a></li>
         <li><a href="#automated-trials">Automated Trials</a></li>
         <li><a href="#custom-tracks">Custom Tracks</a></li>
         <li><a href="#retraining-the-detector">Retraining the Detector</a></li>
@@ -261,7 +262,7 @@ To race again, stop `sim` with Ctrl+C and start it again, so the drone returns t
 | `speed:=3.0` | `5.0` | cruise speed, m/s |
 | `max_accel:=5.0` | `6.0` | acceleration limit of the path, m/s² |
 | `laps:=2` | `1` | number of laps |
-| `track:=slalom` | `oval` | `oval`, `slalom`, `stacked`, or `splits`; pass the same value to `sim` |
+| `track:=slalom` | `oval` | `oval`, `slalom`, `stacked`, `splits`, or `a2rl`; pass the same value to `sim` |
 | `vision:=false` | `true` | read gate positions from the track file, for debugging |
 
 Run `./dronectl help` for all commands. The command-line output is in Indonesian.
@@ -284,6 +285,20 @@ passes the gates because it keeps measuring them, so the gate map drifts along w
 
 If VIO stops during a race, the drone brakes and lands. Without any position source it still slides sideways, and in a
 test it touched the ground at about 4.5 m/s.
+
+### Indoor Arena
+
+`track:=a2rl` is an 11-gate course in an indoor hall made in Blender, with purple gates and a split-S. The detector does
+not recognize these gates yet, so read their positions from the track file:
+
+```sh
+./dronectl sim track:=a2rl                     # terminal 1
+./dronectl race track:=a2rl vision:=false      # terminal 2
+```
+
+With GPS the drone passed every gate at `speed` and `max_accel` 5 and 6, 8 and 8 (also over 2 laps), and 11 and 11, with a
+smallest clearance of 0.12 m. `nav:=vio` is not reliable here: at 8 m/s the estimated height was several meters off and
+the drone hit the ceiling net.
 
 ### Automated Trials
 
@@ -318,6 +333,9 @@ that their frames touch. The opening that is closer to the drone's height is flo
 - **Upper opening first:** the drone turns back right behind the gate and returns through the lower opening (split-S), as
   in `track_splits.yaml`. List the lower gate directly after the upper one with the opposite `yaw`, and keep about 4 m
   free behind them.
+
+A track can also use a finished world: set `world: <file>.sdf`, a file in `sim/worlds`. Its gates must match the `gates`
+list, because the referee only reads that list. With `vision:=false` the drone flies the gates in the listed order.
 
 ### Retraining the Detector
 

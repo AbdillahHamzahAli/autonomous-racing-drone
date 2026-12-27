@@ -35,10 +35,12 @@ class Track:
     bar: float
     depth: float
     gates: tuple
+    world: str = ''      # world jadi di sim/worlds; kosong = dibuat dari daftar gate
 
 
 def load_track(path):
     with open(path) as f:
         data = yaml.safe_load(f)
     gates = tuple(Gate(np.array(g['pos'], dtype=float), math.radians(g['yaw'])) for g in data['gates'])
-    return Track(data['name'], data['gate']['inner'], data['gate']['bar'], data['gate']['depth'], gates)
+    return Track(data['name'], data['gate']['inner'], data['gate']['bar'], data['gate']['depth'], gates,
+                 data.get('world', ''))

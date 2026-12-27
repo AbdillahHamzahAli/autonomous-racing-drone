@@ -32,7 +32,8 @@ class Racer(Node):
         self.lead = self.declare_parameter('accel_lead', 0.2).value
         self.height = self.declare_parameter('takeoff_height', 1.8).value
         self.course = Course(self.declare_parameter('gate_count', 6).value,
-                             self.declare_parameter('laps', 1).value)
+                             self.declare_parameter('laps', 1).value,
+                             self.declare_parameter('ordered', False).value)
 
         self.gates = {}
         self.pos = self.vel = None
