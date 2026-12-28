@@ -11,6 +11,7 @@ from rclpy.node import Node
 from std_msgs.msg import Empty, String
 from vision_msgs.msg import Detection3DArray
 
+from . import drone
 from .course import Course
 from .geometry import ned_enu, wrap, yaw_ned_enu
 from .hints import HintedGates, coarse
@@ -25,13 +26,25 @@ POSITION_TIMEOUT = 0.3   # detik tanpa posisi valid sebelum lomba dihentikan
 COMMIT_DISTANCE = 4.0   # sedekat ini, target tidak diganti lagi
 
 
+def command_acceleration(traj, t, lead):
+    """Percepatan yang harus diminta supaya drone benar-benar mengikuti jalur.
+
+    Dikirim `lead` detik lebih awal karena drone butuh waktu untuk miring. Hambatan udara dan redaman PX4 ditambahkan di
+    sini; kalau tidak, drone melenceng dulu, baru PX4 mengoreksinya, dan koreksi itu masih terbawa sesudah tikungan.
+    """
+    now = traj.sample(t)[2]
+    _, velocity, acceleration = traj.sample(t + lead)
+    losses = drone.DRAG * velocity + drone.VELOCITY_DAMPING * now
+    return acceleration + losses * [1, 1, 0]
+
+
 class Racer(Node):
     def __init__(self):
         super().__init__('racer')
         self.v_max = self.declare_parameter('speed', 5.0).value
         self.a_max = self.declare_parameter('max_accel', 6.0).value
         # Drone butuh waktu untuk miring, jadi percepatan dikirim sedikit lebih awal
-        self.lead = self.declare_parameter('accel_lead', 0.2).value
+        self.lead = self.declare_parameter('accel_lead', 0.15).value
         self.height = self.declare_parameter('takeoff_height', 1.8).value
         self.course = Course(self.declare_parameter('gate_count', 6).value,
                              self.declare_parameter('laps', 1).value,
@@ -198,7 +211,7 @@ class Racer(Node):
             return True
         t = self.now() - self.traj_start
         self.ref_pos, self.ref_vel, self.ref_acc = self.traj.sample(t)
-        self.lead_acc = self.traj.sample(t + self.lead)[2]
+        self.lead_acc = command_acceleration(self.traj, t, self.lead)
         if t >= self.traj.duration:
             self.ref_vel = self.ref_acc = self.lead_acc = np.zeros(3)
             return True

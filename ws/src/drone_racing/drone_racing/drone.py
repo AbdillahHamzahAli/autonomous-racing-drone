@@ -27,6 +27,7 @@ PROP_Z = round(SCALE * (drone_mesh.PROP_HEIGHT - drone_mesh.BELLY) - BASE_HEIGHT
 MAX_SPEED = 31268 * 2 * math.pi / 60        # rad/s
 MAX_THRUST = 1.359 * GRAVITY                # newton per motor
 IDLE_SPEED = 150.0
+ROTOR_DRAG = 2.5e-5                         # hambatan per motor: newton / (rad/s x m/s)
 MOMENT_CONSTANT = 0.013                     # torsi / dorong, meter; perkiraan untuk baling-baling 5 inci
 
 # Dari segala arah hadap, termasuk baling-baling
@@ -86,6 +87,9 @@ PARTS = _parts()
 CAMERA_MASS = 0.010
 MASS = sum(p.mass for p in PARTS) + CAMERA_MASS + len(ROTORS) * PROP_MASS
 THRUST_TO_WEIGHT = len(ROTORS) * MAX_THRUST / (MASS * GRAVITY)
+HOVER_SPEED = MAX_SPEED / math.sqrt(THRUST_TO_WEIGHT)   # rad/s
+DRAG = len(ROTORS) * ROTOR_DRAG * HOVER_SPEED / MASS     # perlambatan per kecepatan mendatar, 1/s
+VELOCITY_DAMPING = 0.2     # PX4 mengurangi perintah percepatan sebesar ini x percepatan nyata
 
 
 def combine(bodies):
@@ -123,6 +127,7 @@ def px4_params():
         'MC_ROLL_P': 10.0, 'MC_PITCH_P': 10.0,     # bawaan 4: badan terlalu lambat miring untuk balapan
         'THR_MDL_FAC': 1.0,       # dorong sebanding kuadrat putaran
         'MPC_THR_HOVER': 1 / THRUST_TO_WEIGHT,
+        'MPC_XY_VEL_D_ACC': VELOCITY_DAMPING,
         'MPC_THR_MIN': 0.02,      # bawaan 0.12 hampir sama dengan gaya melayang drone ini
     }
     for i, (sx, sy, spin) in enumerate(ROTORS):
@@ -204,7 +209,7 @@ def _rotor(i, sx, sy, spin, mesh_uri):
       <momentConstant>{MOMENT_CONSTANT}</momentConstant>
       <commandSubTopic>command/motor_speed</commandSubTopic>
       <motorNumber>{i}</motorNumber>
-      <rotorDragCoefficient>2.5e-05</rotorDragCoefficient>
+      <rotorDragCoefficient>{ROTOR_DRAG}</rotorDragCoefficient>
       <rollingMomentCoefficient>1e-07</rollingMomentCoefficient>
       <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
       <motorType>velocity</motorType>
