@@ -31,7 +31,7 @@ usage() {
 Pemakaian: ./dronectl [perintah]
   build                 Kompilasi workspace (jalankan sekali, dan setelah menambah file)
   test                  Jalankan unit test
-  sim [arg]             Terminal 1: Gazebo + PX4         (headless:=true, track:=oval)
+  sim [arg]             Terminal 1: Gazebo + PX4         (headless:=true, nav:=vio)
   race [arg]            Terminal 2: mulai lomba          (vision:=false, speed:=5.0, laps:=1)
   trial [arg]           Satu lomba otomatis tanpa jendela, cetak hasilnya (argumen sama dengan race)
   dataset [arg]         Buat dataset gate dari Gazebo

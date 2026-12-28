@@ -1,6 +1,6 @@
-# Dipakai detektor gate, model Gazebo (drone.py), dan OpenVINS
+# Dipakai detektor gate, model Gazebo (drone.py), simulasi kamera (camera_sim.py), dan OpenVINS
 width: 640
 height: 480
-hfov: 1.74            # rad
+hfov: 2.0944          # rad (120 derajat). Lensa fisheye: jarak piksel dari tengah gambar sebanding dengan sudut
 position: [0.10, 0.0, 0.012]   # terhadap base_link (x depan, y kiri, z atas), meter; 4 cm di depan lensa model 3D supaya baling-baling tidak terlihat
-pitch_up: 0.1745      # kamera mendongak 10 derajat, supaya gate tetap terlihat saat drone menunduk maju
+pitch_up: 0.4363      # kamera mendongak 25 derajat, supaya gate tetap terlihat saat drone menunduk maju

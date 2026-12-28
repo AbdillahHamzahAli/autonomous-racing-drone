@@ -11,7 +11,7 @@ assignees: ''
 **What you expected**
 
 **Steps to reproduce**
-Include the full command, for example `./dronectl trial track:=slalom speed:=4.0`.
+Include the full command, for example `./dronectl trial nav:=vio speed:=8.0`.
 
 **Logs**
 The relevant lines from `runs/trial/sim.log` and `runs/trial/race.log`.

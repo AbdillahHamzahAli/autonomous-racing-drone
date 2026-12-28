@@ -9,6 +9,8 @@ import math
 import numpy as np
 
 from . import drone_mesh
+from .camera_sim import sensor_sdf
+from .gate_pose import Camera
 
 MODEL = 'racer5'
 GRAVITY = 9.81
@@ -173,16 +175,7 @@ def _camera(camera):
     <link name="camera_link">
       <pose relative_to="base_link">{x} {y} {z} 0 {-camera['pitch_up']} 0</pose>
       {_inertial(CAMERA_MASS, housing.pos, housing.inertia())}
-      <sensor name="fpv" type="camera">
-        <topic>/camera/image</topic>
-        <always_on>1</always_on>
-        <update_rate>30</update_rate>
-        <camera>
-          <horizontal_fov>{camera['hfov']}</horizontal_fov>
-          <image><width>{camera['width']}</width><height>{camera['height']}</height></image>
-          <clip><near>0.02</near><far>200</far></clip>
-        </camera>
-      </sensor>
+      {sensor_sdf(Camera.from_params(**camera), '/camera/image_raw', 30)}
     </link>
     <joint name="camera_joint" type="fixed"><parent>base_link</parent><child>camera_link</child></joint>'''
 

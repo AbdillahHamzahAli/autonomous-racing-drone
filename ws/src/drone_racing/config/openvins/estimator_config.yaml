@@ -29,11 +29,10 @@ feat_rep_aruco: "ANCHORED_MSCKF_INVERSE_DEPTH"
 # ZUPT wajib menyala: tanpa ini OpenVINS menunggu guncangan sebelum mulai, sedangkan PX4 butuh posisi
 # sebelum lepas landas. Hanya dipakai di awal supaya tidak menahan drone saat melayang.
 try_zupt: true
-zupt_chi2_multipler: 0        # keputusan diam/bergerak dari gambar saja
+zupt_chi2_multipler: 1        # diam menurut IMU. Gambar berderau selalu tampak sedikit bergerak, jadi gambar saja tidak cukup
 zupt_max_velocity: 0.1
 zupt_noise_multiplier: 10
 zupt_max_disparity: 0.05      # piksel. Dengan 0.5, naik lurus di aula besar dianggap diam: tinggi meleset 3.4 m.
-                              # Gambar simulasi tanpa derau; kamera nyata mungkin butuh nilai lebih besar
 zupt_only_at_beginning: true
 
 init_window_time: 2.0
@@ -65,7 +64,7 @@ filepath_gt: "/tmp/ov_groundtruth.txt"
 
 use_klt: true
 num_pts: 200
-fast_threshold: 15
+fast_threshold: 30     # dengan 15, derau kamera ikut terpilih sebagai titik
 grid_x: 8
 grid_y: 6
 min_px_dist: 12
@@ -73,7 +72,7 @@ knn_ratio: 0.70
 track_frequency: 60.0   # harus di atas 30 Hz kamera, kalau tidak sebagian gambar dibuang
 downsample_cameras: false
 num_opencv_threads: 4
-histogram_method: "HISTOGRAM"
+histogram_method: "NONE"   # penajaman kontras memperbesar derau: di aula posisi meleset ratusan meter
 
 use_aruco: false
 num_aruco: 1024

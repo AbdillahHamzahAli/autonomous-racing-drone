@@ -1,13 +1,11 @@
 # Lintasan bergaya A2RL x DCL (Abu Dhabi, April 2025), diperkirakan dari peta di video MonoRace.
-# Format sama dengan config/track_*.yaml: ENU, meter; drone mulai di (0, 0) menghadap +x; yaw = arah terbang.
+# Koordinat ENU, meter; drone mulai di (0, 0) menghadap +x; yaw = arah terbang.
 # Salinan dari world/track_a2rl.yaml; aula dan gate-nya dibuat di Blender (world/scripts/export_arena.py).
 name: a2rl
 hints: true         # gate berikutnya sering bukan yang terdekat, jadi drone diberi urutan dan perkiraan letaknya
 world: arena.sdf    # sim/worlds/arena.sdf dipakai apa adanya, termasuk gate-nya
 gate:
   inner: 1.5      # lubang gate
-  bar: 0.6        # lebar bingkai: sisi luar 2.7 m
-  depth: 0.2
 gates:
   - {pos: [10.0, 1.0, 1.45],   yaw: 8}
   - {pos: [24.7, -4.8, 1.45],  yaw: -10}

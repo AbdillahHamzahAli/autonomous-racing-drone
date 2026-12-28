@@ -15,9 +15,10 @@ from .track import Gate
 
 @dataclass(frozen=True)
 class Camera:
+    """Lensa fisheye equidistant: jarak piksel dari tengah gambar = focal x sudut dari sumbu kamera."""
     width: int
     height: int
-    focal: float
+    focal: float            # piksel per radian
     offset: np.ndarray      # posisi di base_link
     body_from_optical: np.ndarray
 
@@ -26,7 +27,7 @@ class Camera:
         c, s = math.cos(pitch_up), math.sin(pitch_up)
         body_from_camera = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])   # FLU, mendongak
         camera_from_optical = np.array([[0.0, 0, 1], [-1, 0, 0], [0, -1, 0]])
-        return cls(width, height, width / 2 / math.tan(hfov / 2), np.array(position, dtype=float),
+        return cls(width, height, width / hfov, np.array(position, dtype=float),
                    body_from_camera @ camera_from_optical)
 
     def pose_in_world(self, position, rotation):
@@ -37,8 +38,16 @@ class Camera:
         """Titik dunia -> piksel. Titik di belakang kamera menjadi NaN."""
         p = (np.asarray(points) - cam_pos) @ cam_rot
         z = np.where(p[:, 2] > 0.05, p[:, 2], np.nan)
-        return np.stack([self.focal * p[:, 0] / z + self.width / 2,
-                         self.focal * p[:, 1] / z + self.height / 2], axis=1)
+        side = np.maximum(np.hypot(p[:, 0], p[:, 1]), 1e-9)
+        scale = self.focal * np.arctan2(side, z) / side
+        return p[:, :2] * scale[:, None] + [self.width / 2, self.height / 2]
+
+    def rays(self, pixels):
+        """Piksel -> arah (x, y, 1) di frame optik. Kebalikan project."""
+        offset = np.asarray(pixels, float) - [self.width / 2, self.height / 2]
+        radius = np.maximum(np.linalg.norm(offset, axis=-1, keepdims=True), 1e-9)
+        xy = offset * np.tan(radius / self.focal) / radius
+        return np.concatenate([xy, np.ones_like(radius)], axis=-1)
 
     def inside(self, pixels, margin=0.0):
         with np.errstate(invalid='ignore'):
@@ -61,8 +70,7 @@ class GateEstimate:
 def estimate_gate(corners, camera, cam_pos, cam_rot, inner, pixel_sigma=1.5):
     """corners: piksel (4, 2), urutan kiri-atas, kanan-atas, kanan-bawah, kiri-bawah."""
     corners = np.asarray(corners, float)
-    rays = np.column_stack([(corners[:, 0] - camera.width / 2) / camera.focal,
-                            (corners[:, 1] - camera.height / 2) / camera.focal, np.ones(4)])
+    rays = camera.rays(corners)
     left = np.linalg.norm(rays[0] - rays[3])
     right = np.linalg.norm(rays[1] - rays[2])
     if min(left, right) < 1e-3:
