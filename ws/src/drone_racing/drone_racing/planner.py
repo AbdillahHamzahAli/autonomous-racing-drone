@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 GRAVITY = 9.81
+TURN_BACK_ROOM = 2.8    # meter; makin besar, makin cepat masuk ke putaran balik dan makin jauh drone melebar
 
 
 def _boundary_matrix(T):
@@ -95,11 +96,20 @@ def _gate_speeds(points, normals, v_max, a_max):
             dist = np.linalg.norm(chord)
             cos_turn = np.clip(chord @ normals[i] / max(dist, 1e-6), -1.0, 1.0)
             turn = math.acos(cos_turn)
-            if turn > 0.05:
+            if normals[i] @ normals[j] < -0.5 and np.linalg.norm(chord[:2]) < 1.0:
+                # Putaran balik di gate bertumpuk: berhenti dan berbalik di belakang gate, bukan busur antargate
+                limit = min(limit, math.sqrt(a_max * TURN_BACK_ROOM))
+            elif turn > 0.05:
                 radius = dist / (2 * math.sin(min(turn, math.pi / 2)))
                 limit = min(limit, math.sqrt(0.7 * a_max * radius))
         speeds.append(limit)
     return speeds
+
+
+def _turns_back(start, v_start, end, v_end):
+    """Segmen putaran balik (split-S), atau sisanya: tujuan sudah dekat, tetapi arah terbang belum ke sana."""
+    aligned = v_start @ v_end > 0.5 * np.linalg.norm(v_start) * np.linalg.norm(v_end)
+    return np.linalg.norm((end - start)[:2]) < TURN_BACK_ROOM and v_end.any() and not aligned
 
 
 def plan_through_gates(pos, vel, acc, gates, v_max, a_max, stop_distance=2.5):
@@ -115,6 +125,7 @@ def plan_through_gates(pos, vel, acc, gates, v_max, a_max, stop_distance=2.5):
     # Harus sempat berhenti di titik akhir
     base[-1] = min(base[-1], math.sqrt(a_max * stop_distance))
 
+    cruise_velocities = [vel] + [s * n for s, n in zip(base + [0.0], normals[1:])]
     best = None
     for scale in np.arange(1.0, 0.19, -0.08):
         speeds = [float(np.linalg.norm(vel))] + [scale * v for v in base] + [0.0]
@@ -124,7 +135,14 @@ def plan_through_gates(pos, vel, acc, gates, v_max, a_max, stop_distance=2.5):
             dist = np.linalg.norm(points[k + 1] - points[k])
             mean = 0.5 * (speeds[k] + speeds[k + 1])
             cruise = max(mean, 0.6 * scale * v_max if k < len(points) - 2 else mean, 0.3)
-            durations.append(max(1.05 * dist / cruise, 0.15))
+            duration = max(1.05 * dist / cruise, 0.15)
+            if _turns_back(points[k], cruise_velocities[k], points[k + 1], cruise_velocities[k + 1]):
+                # 1.4 dan 5.5 dicari numerik supaya puncak percepatan mendekati a_max. Dibagi `scale` supaya bentuk
+                # jalurnya tetap saat dilambatkan; kalau tidak, melambat tidak menurunkan percepatan.
+                change = np.linalg.norm(cruise_velocities[k + 1] - cruise_velocities[k])
+                drop = abs(points[k + 1][2] - points[k][2])
+                duration = max(duration, max(1.4 * change / a_max, math.sqrt(5.5 * drop / a_max)) / scale)
+            durations.append(duration)
         traj = min_jerk(points, velocities, durations, acc)
         peak = traj.max_acceleration()
         if best is None or peak < best[0]:

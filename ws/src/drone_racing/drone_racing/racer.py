@@ -13,8 +13,10 @@ from vision_msgs.msg import Detection3DArray
 
 from .course import Course
 from .geometry import ned_enu, wrap, yaw_ned_enu
+from .hints import HintedGates, coarse
 from .messages import LATCHED, PX4_QOS, msg_to_gates, px4_topic
 from .planner import plan_through_gates, plan_to_point
+from .track import load_track
 
 RATE = 50.0
 SCAN_RATE = 0.8     # rad/s saat mencari gate
@@ -32,8 +34,11 @@ class Racer(Node):
         self.lead = self.declare_parameter('accel_lead', 0.2).value
         self.height = self.declare_parameter('takeoff_height', 1.8).value
         self.course = Course(self.declare_parameter('gate_count', 6).value,
-                             self.declare_parameter('laps', 1).value)
+                             self.declare_parameter('laps', 1).value,
+                             self.declare_parameter('ordered', False).value)
 
+        hint_file = self.declare_parameter('hints', '').value   # file lintasan, atau kosong
+        self.hinted = HintedGates(coarse(load_track(hint_file).gates)) if hint_file else None
         self.gates = {}
         self.pos = self.vel = None
         self.pos_time = 0.0
@@ -59,7 +64,7 @@ class Racer(Node):
                                  lambda m: setattr(self, 'status', m), PX4_QOS)
         self.create_subscription(VehicleLandDetected, px4_topic('out', 'vehicle_land_detected', VehicleLandDetected),
                                  lambda m: setattr(self, 'landed', m.landed), PX4_QOS)
-        self.create_subscription(Detection3DArray, 'gates', lambda m: setattr(self, 'gates', msg_to_gates(m)), LATCHED)
+        self.create_subscription(Detection3DArray, 'gates', self.on_gates, LATCHED)
 
         self.mode_pub = self.create_publisher(OffboardControlMode,
                                               px4_topic('in', 'offboard_control_mode', OffboardControlMode), 10)
@@ -84,6 +89,14 @@ class Racer(Node):
         self.pos, self.vel = ned_enu([msg.x, msg.y, msg.z]), ned_enu([msg.vx, msg.vy, msg.vz])
         self.yaw_measured = yaw_ned_enu(msg.heading)
         self.pos_time = self.now()
+
+    def on_gates(self, msg):
+        self.gates = msg_to_gates(msg)
+        if self.hinted:
+            measured = set(self.hinted.measured)
+            self.gates = self.hinted.update(self.gates)
+            for index in sorted(set(self.hinted.measured) - measured):
+                self.get_logger().info(f'gate urutan {index} terukur kamera')
 
     def command(self, command, **params):
         msg = VehicleCommand(command=command, target_system=1, target_component=1, source_system=1,
@@ -199,11 +212,11 @@ class Racer(Node):
         if self.plan_ids and self.plan_ids[0] in self.gates and \
                 np.linalg.norm(self.gates[self.plan_ids[0]].center - self.ref_pos) < COMMIT_DISTANCE:
             committed = self.plan_ids[0]
-        ids = self.course.upcoming(self.gates, self.ref_pos, heading, committed=committed)
-        if not ids:
+        route = self.course.upcoming(self.gates, self.ref_pos, heading, committed=committed)
+        if not route:
             self.plan_ids = []
             return
-        gates = [self.gates[i] for i in ids]
+        ids, gates = map(list, zip(*route))
         key = np.array([[*g.center, g.yaw] for g in gates])
         if ids == self.plan_ids and np.abs(key - self.plan_key).max() < 0.04:
             return
@@ -220,7 +233,7 @@ class Racer(Node):
         if not self.plan_ids or self.plan_ids[0] not in self.gates:
             return
         gate_id = self.plan_ids[0]
-        gate = self.gates[gate_id]
+        gate = self.course.oriented(gate_id, self.gates[gate_id])
         ahead = float((self.ref_pos - gate.center) @ gate.normal)
         if ahead < -0.1:
             self.approaching = gate_id
@@ -241,7 +254,7 @@ class Racer(Node):
                 target = math.atan2(offset[1], offset[0])
                 break
         if target is None and self.plan_ids[0] in self.gates:
-            target = self.gates[self.plan_ids[0]].yaw
+            target = self.course.oriented(self.plan_ids[0], self.gates[self.plan_ids[0]]).yaw
         if target is not None:
             step = np.clip(wrap(target - self.yaw), -YAW_RATE / RATE, YAW_RATE / RATE)
             self.yaw = wrap(self.yaw + step)

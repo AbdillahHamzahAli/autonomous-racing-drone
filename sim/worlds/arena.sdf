@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dibuat oleh scripts/export_arena.py dari arena.blend. Jangan diedit langsung. -->
+<sdf version="1.9">
+  <world name="arena">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.9 0.9 0.9 1</ambient>
+      <background>0.05 0.05 0.05 1</background>
+      <shadows>false</shadows>
+    </scene>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>-6.1754</latitude_deg>
+      <longitude_deg>106.8272</longitude_deg>
+      <elevation>10</elevation>
+    </spherical_coordinates>
+    <light name="lampu_00" type="spot">
+      <pose>-4.0000 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_01" type="spot">
+      <pose>-4.0000 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_10" type="spot">
+      <pose>8.5714 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_11" type="spot">
+      <pose>8.5714 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_20" type="spot">
+      <pose>21.1429 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_21" type="spot">
+      <pose>21.1429 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_30" type="spot">
+      <pose>33.7143 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_31" type="spot">
+      <pose>33.7143 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_40" type="spot">
+      <pose>46.2857 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_41" type="spot">
+      <pose>46.2857 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_50" type="spot">
+      <pose>58.8571 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_51" type="spot">
+      <pose>58.8571 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_60" type="spot">
+      <pose>71.4286 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_61" type="spot">
+      <pose>71.4286 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_70" type="spot">
+      <pose>84.0000 -16.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light name="lampu_71" type="spot">
+      <pose>84.0000 0.0000 8.3000 0 0 0</pose>
+      <intensity>1.5</intensity>
+      <diffuse>1.0000 0.9700 0.9200 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation><range>30</range><constant>0.4</constant><linear>0.03</linear><quadratic>0.006</quadratic></attenuation>
+      <spot><inner_angle>1.6</inner_angle><outer_angle>2.8</outer_angle><falloff>1</falloff></spot>
+      <direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <include>
+      <uri>model://arena</uri>
+    </include>
+    <include>
+      <name>gate_01</name>
+      <uri>model://arena_gate</uri>
+      <pose>10.0000 1.0000 1.4500 0 0 0.13963</pose>
+    </include>
+    <include>
+      <name>gate_02</name>
+      <uri>model://arena_gate</uri>
+      <pose>24.7000 -4.8000 1.4500 0 0 -0.17453</pose>
+    </include>
+    <include>
+      <name>gate_03</name>
+      <uri>model://arena_gate</uri>
+      <pose>40.3000 -2.0000 1.4500 0 0 0.08727</pose>
+    </include>
+    <include>
+      <name>gate_04</name>
+      <uri>model://arena_gate_atas</uri>
+      <pose>56.9000 -4.1000 4.1500 0 0 -0.06981</pose>
+    </include>
+    <include>
+      <name>gate_05</name>
+      <uri>model://arena_gate_atas</uri>
+      <pose>78.8000 -6.2000 4.1500 0 0 -0.08727</pose>
+    </include>
+    <include>
+      <name>gate_06</name>
+      <uri>model://arena_gate</uri>
+      <pose>78.8000 -6.2000 1.4500 0 0 3.05433</pose>
+    </include>
+    <include>
+      <name>gate_07</name>
+      <uri>model://arena_gate</uri>
+      <pose>62.7000 -11.0000 1.4500 0 0 -2.75762</pose>
+    </include>
+    <include>
+      <name>gate_08</name>
+      <uri>model://arena_gate</uri>
+      <pose>49.9000 -16.5000 1.4500 0 0 -3.10669</pose>
+    </include>
+    <include>
+      <name>gate_09</name>
+      <uri>model://arena_gate</uri>
+      <pose>31.3000 -11.7000 1.4500 0 0 2.93215</pose>
+    </include>
+    <include>
+      <name>gate_10</name>
+      <uri>model://arena_gate</uri>
+      <pose>12.4000 -16.0000 1.4500 0 0 -3.03687</pose>
+    </include>
+    <include>
+      <name>gate_11</name>
+      <uri>model://arena_gate</uri>
+      <pose>3.3000 -9.3000 1.4500 0 0 1.25664</pose>
+    </include>
+    <include>
+      <name>gate_ganda_kosong_1</name>
+      <uri>model://arena_gate</uri>
+      <pose>56.9000 -4.1000 1.4500 0 0 -0.06981</pose>
+    </include>
+  </world>
+</sdf>

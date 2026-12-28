@@ -32,7 +32,8 @@ try_zupt: true
 zupt_chi2_multipler: 0        # keputusan diam/bergerak dari gambar saja
 zupt_max_velocity: 0.1
 zupt_noise_multiplier: 10
-zupt_max_disparity: 0.5
+zupt_max_disparity: 0.05      # piksel. Dengan 0.5, naik lurus di aula besar dianggap diam: tinggi meleset 3.4 m.
+                              # Gambar simulasi tanpa derau; kamera nyata mungkin butuh nilai lebih besar
 zupt_only_at_beginning: true
 
 init_window_time: 2.0

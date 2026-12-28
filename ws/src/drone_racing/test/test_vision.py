@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from drone_racing.capture_dataset import hidden
 from drone_racing.gate_map import GateMap
 from drone_racing.gate_pose import estimate_gate, load_camera
 from drone_racing.geometry import matrix_to_quat, px4_quat_to_enu_matrix, quat_to_matrix, wrap
@@ -139,3 +140,11 @@ def test_quaternion_round_trip():
     q = np.array([0.5, -0.1, 0.7, 0.3])
     q /= np.linalg.norm(q)
     assert np.allclose(quat_to_matrix(matrix_to_quat(quat_to_matrix(q))), quat_to_matrix(q))
+
+
+def test_label_hides_corners_behind_a_nearer_frame():
+    near, far = Gate(np.array([5.0, 0, 2.0]), 0.0), Gate(np.array([10.0, 1.2, 2.0]), 0.0)
+    eye = np.array([0.0, 0, 2.0])
+    # Dua sudut kiri tertutup bingkai gate dekat, dua sudut kanan terlihat lewat lubangnya
+    assert hidden(far.corners(1.5), [near], eye, bar=0.6).tolist() == [True, False, False, True]
+    assert not hidden(near.corners(1.5), [far], eye, bar=0.6).any()

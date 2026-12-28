@@ -2,6 +2,7 @@
 import argparse
 import math
 from pathlib import Path
+import re
 
 import cv2
 import numpy as np
@@ -143,12 +144,25 @@ def world_sdf(body, ground=GROUND, sky=(0.6, 0.75, 0.9), ambient=0.5, sun=0.9,
 '''
 
 
+def renamed_world(sdf, name='race'):
+    """World jadi dengan nama yang dicari PX4 (PX4_GZ_WORLD)."""
+    renamed, count = re.subn(r'<world name="[^"]*">', f'<world name="{name}">', sdf)
+    if count != 1:
+        raise ValueError(f'butuh tepat satu <world>, ditemukan {count}')
+    return renamed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('track')
     parser.add_argument('output')
     args = parser.parse_args()
     track = load_track(args.track)
+    if track.world:
+        output = Path(args.output)
+        output.write_text(renamed_world((output.parent / track.world).read_text()))
+        print(f'{args.output}: dari {track.world}, {len(track.gates)} gate')
+        return
     body = ''.join(gate_sdf(f'gate_{i}', g, track.inner, track.bar, track.depth)
                    for i, g in enumerate(track.gates))
     folder = Path(args.output).resolve().parent / 'textures'
