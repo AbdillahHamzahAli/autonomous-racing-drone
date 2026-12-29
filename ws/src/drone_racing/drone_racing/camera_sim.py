@@ -1,11 +1,15 @@
 """Membuat gambar Gazebo menyerupai kamera sungguhan.
 
-Gazebo hanya merender kamera lubang jarum yang sempurna. Node ini mengubahnya menjadi gambar lensa fisheye, lalu
+Gazebo merender kamera lubang jarum yang sempurna. Node ini mengubahnya menjadi gambar lensa fisheye, lalu
 (dengan realism:=camera) menambah blur gerak, derau sensor, dan keterlambatan. Posisi asli drone hanya dipakai untuk
 menghitung arah blur dan tidak diteruskan ke sistem terbang.
+
+Kamera lubang jarum tidak bisa melihat 90 derajat dari sumbunya. Untuk lensa selebar itu (Camera.wide) Gazebo merender
+gambar fisheye langsung, dan node ini hanya menambah blur, derau, dan keterlambatan.
 """
 from array import array
 from collections import deque
+from functools import lru_cache
 import math
 
 import cv2
@@ -34,6 +38,23 @@ def source_view(camera):
 
 
 def sensor_sdf(camera, topic, rate):
+    if camera.wide:
+        return f'''<sensor name="fpv" type="wideanglecamera">
+        <topic>{topic}</topic>
+        <always_on>1</always_on>
+        <update_rate>{rate}</update_rate>
+        <camera>
+          <horizontal_fov>{camera.width / camera.focal:.6f}</horizontal_fov>
+          <image><width>{camera.width}</width><height>{camera.height}</height></image>
+          <clip><near>0.02</near><far>200</far></clip>
+          <lens>
+            <type>equidistant</type>
+            <scale_to_hfov>true</scale_to_hfov>
+            <cutoff_angle>3.1415</cutoff_angle>
+            <env_texture_size>1024</env_texture_size>
+          </lens>
+        </camera>
+      </sensor>'''
     width, height, focal = source_view(camera)
     return f'''<sensor name="fpv" type="camera">
         <topic>{topic}</topic>
@@ -50,17 +71,24 @@ def sensor_sdf(camera, topic, rate):
 class Lens:
     def __init__(self, camera):
         self.camera = camera
-        width, height, self.source_focal = source_view(camera)
-        self.center = np.array([width / 2, height / 2])
+        if not camera.wide:
+            width, height, self.source_focal = source_view(camera)
+            self.center = np.array([width / 2, height / 2])
         # Gazebo dan OpenCV: titik tengah piksel pertama ada di 0.5 menurut rumus proyeksi, tetapi 0 menurut remap
         u, v = np.meshgrid(np.arange(camera.width) + 0.5, np.arange(camera.height) + 0.5)
-        rays = camera.rays(np.stack([u, v], axis=-1)).astype(np.float32)
-        self.x, self.y = rays[..., 0], rays[..., 1]
-        self.map = self._pixels(self.x, self.y)
+        self.directions = camera.directions(np.stack([u, v], axis=-1))
+        self.map = self._source_pixels(self.directions)
+        # Pergeseran piksel sumber per radian putaran kamera di tiap sumbu, untuk blur
+        self.shift = [np.subtract(self._source_pixels(self.directions + 1e-3 * np.cross(self.directions, axis)),
+                                  self.map) * 1e3 for axis in np.eye(3)]
 
-    def _pixels(self, x, y):
-        return (x * self.source_focal + self.center[0] - 0.5).astype(np.float32), \
-               (y * self.source_focal + self.center[1] - 0.5).astype(np.float32)
+    def _source_pixels(self, directions):
+        """Arah di frame optik -> tempatnya di gambar Gazebo."""
+        if self.camera.wide:
+            pixels = self.camera.pixels(directions)
+        else:
+            pixels = directions[..., :2] / directions[..., 2:] * self.source_focal + self.center
+        return tuple((pixels[..., k] - 0.5).astype(np.float32) for k in (0, 1))
 
     def view(self, source, rate=(0.0, 0.0, 0.0), exposure=0.0):
         """Gambar lewat lensa. rate = kecepatan sudut kamera (rad/s, frame optik) untuk blur selama exposure."""
@@ -68,12 +96,8 @@ class Lens:
         samples = min(max(math.ceil(length), 1), MAX_SAMPLES)
         if samples == 1:
             return cv2.remap(source, *self.map, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        wx, wy, wz = (np.float32(w) for w in rate)
-        x, y = self.x, self.y
-        forward = wx * y - wy * x
-        dx = (wy - wz * y - x * forward) * np.float32(self.source_focal)
-        dy = (wz * x - wx - y * forward) * np.float32(self.source_focal)
-        total = np.zeros((*x.shape, 3), np.float32)
+        dx, dy = sum(np.float32(w) * shift for w, shift in zip(rate, self.shift))
+        total = np.zeros((*dx.shape, 3), np.float32)
         for k in range(samples):
             t = np.float32(exposure * ((k + 0.5) / samples - 0.5))
             cv2.accumulate(cv2.remap(source, self.map[0] + t * dx, self.map[1] + t * dy, cv2.INTER_LINEAR,
@@ -81,11 +105,20 @@ class Lens:
         return cv2.convertScaleAbs(total, alpha=1 / samples)
 
 
+@lru_cache(1)
+def noise_sheet(height, width):
+    return cv2.randn(np.empty((height, width, 3), np.float32), 0, 1)
+
+
 def add_noise(image, strength=1.0):
     """Derau sensor: bagian terang lebih berderau daripada bagian gelap."""
     levels = np.arange(256, dtype=np.float32)
     sigma = cv2.LUT(image, strength * np.sqrt(READ_NOISE ** 2 + SHOT_NOISE * levels))
-    noise = cv2.randn(np.empty(image.shape, np.float32), 0, 1)
+    # Potongan acak dari selembar derau yang dibuat sekali: membuat derau baru terlalu lambat untuk 90 gambar per detik
+    height, width = image.shape[:2]
+    sheet = noise_sheet(height + 256, width + 256)
+    y, x = np.random.randint(0, 256, 2)
+    noise = sheet[y:y + height, x:x + width].copy()
     return cv2.add(image, cv2.multiply(noise, sigma), dtype=cv2.CV_8U)
 
 
@@ -114,7 +147,7 @@ class CameraSim(Node):
             self.pub.publish(self.to_msg(msg, self.lens.view(self.pixels(msg))))
 
     def on_pose(self, msg):
-        """Posisi asli datang 100 Hz, jadi sekaligus menjadi jam untuk keterlambatan."""
+        """Posisi asli datang 250 Hz, jadi sekaligus menjadi jam untuk keterlambatan."""
         now, q = seconds(msg), msg.pose.pose.orientation
         rotation = quat_to_matrix([q.w, q.x, q.y, q.z])
         previous, self.last_pose = self.last_pose, (now, rotation)

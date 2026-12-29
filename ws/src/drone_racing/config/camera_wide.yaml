@@ -1,0 +1,7 @@
+# Kamera seperti di paper MonoRace: 155 x 116 derajat, mendongak 50 derajat, dipakai pada 90 Hz.
+# Kamera bawaan tetap camera.yaml; kalibrasi OpenVINS dan YOLO hanya cocok dengan yang itu.
+width: 640
+height: 480
+hfov: 2.7053          # rad (155 derajat), fisheye equidistant
+position: [0.10, 0.0, 0.012]
+pitch_up: 0.8727

@@ -24,13 +24,26 @@ def setup(context):
     sim_time = {'use_sim_time': True}
     track = load_track(track_file)
     hints = vision and track.hints
+    referee = Node(package='drone_racing', executable='referee', output='screen', parameters=[sim_time, {
+        'track': track_file, 'laps': laps, 'report': arg('report')}])
+    if arg('pilot'):
+        by_camera = arg('position') == 'camera'
+        camera = share / 'config' / ('camera_wide.yaml' if by_camera else 'camera.yaml')
+        finder = ExecuteProcess(output='screen', cmd=[
+            '/opt/yolo/bin/python', '-m', 'drone_racing.corner_finder', '--ros-args', '-p', 'use_sim_time:=true',
+            '-p', f'track:={track_file}', '-p', f'camera:={camera}', '-p', f'weights:={PROJECT}/models/gatenet.pt'])
+        return [referee, *([finder] if by_camera else []), ExecuteProcess(output='screen', cmd=[
+            '/opt/yolo/bin/python', '-m', 'drone_racing.neural_racer', '--ros-args', '-p', 'use_sim_time:=true',
+            '-p', f'track:={track_file}', '-p', f'camera:={camera}', '-p', f'laps:={laps}',
+            '-p', f'by_camera:={str(by_camera).lower()}',
+            '-p', f'pilot:={Path(PROJECT) / arg("pilot")}',
+            '-p', f'slow_pilot:={PROJECT}/models/pilot_slow.pt'])]
     actions = [
+        referee,
         Node(package='drone_racing', executable='racer', output='screen', parameters=[sim_time, {
             'speed': float(arg('speed')), 'max_accel': float(arg('max_accel')), 'laps': laps,
             'gate_count': len(track.gates), 'ordered': not vision or hints,
             'hints': track_file if hints else ''}]),
-        Node(package='drone_racing', executable='referee', output='screen', parameters=[sim_time, {
-            'track': track_file, 'laps': laps, 'report': arg('report')}]),
     ]
     if vision:
         camera = str(share / 'config/camera.yaml')
@@ -56,6 +69,10 @@ def generate_launch_description():
         DeclareLaunchArgument('max_accel', default_value='6.0', description='m/s^2'),
         DeclareLaunchArgument('laps', default_value='1'),
         DeclareLaunchArgument('weights', default_value=f'{PROJECT}/models/gate_pose.pt'),
+        DeclareLaunchArgument('pilot', default_value='',
+                              description='bobot pengendali jaringan saraf'),
+        DeclareLaunchArgument('position', default_value='simulator',
+                              description='untuk pilot: simulator | camera (perlu sim camera:=wide)'),
         DeclareLaunchArgument('report', default_value='', description='simpan hasil wasit ke file JSON'),
         OpaqueFunction(function=setup),
     ])

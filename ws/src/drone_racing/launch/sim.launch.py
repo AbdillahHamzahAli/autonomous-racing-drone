@@ -52,6 +52,8 @@ NAV_MODES = {
 }
 
 
+CAMERAS = {'normal': 'camera.yaml', 'wide': 'camera_wide.yaml'}     # wide = 155 derajat, 90 Hz
+IMU = f'/world/race/model/{drone.MODEL}_0/link/base_link/sensor/imu_sensor/imu'     # PX4 menambah _0 pada nama model
 REALISM = ('none', 'camera')   # camera = blur gerak, derau, dan keterlambatan gambar
 
 
@@ -73,15 +75,21 @@ def setup(context):
     realism = LaunchConfiguration('realism').perform(context)
     if realism not in REALISM:
         raise ValueError(f'realism:={realism} tidak dikenal, pilihannya: {", ".join(REALISM)}')
+    lens = LaunchConfiguration('camera').perform(context)
+    if lens not in CAMERAS:
+        raise ValueError(f'camera:={lens} tidak dikenal, pilihannya: {", ".join(CAMERAS)}')
+    if lens == 'wide' and nav != 'gps':
+        raise ValueError('camera:=wide hanya untuk nav:=gps; OpenVINS dikalibrasi untuk kamera normal')
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1')
     config = Path(get_package_share_directory('drone_racing')) / 'config'
     track_file = config / f'track_{track}.yaml'
+    camera_file = config / CAMERAS[lens]
     world = PROJECT / 'sim/worlds/race.sdf'
 
     make_world = ExecuteProcess(
         cmd=['ros2', 'run', 'drone_racing', 'make_world', str(track_file), str(world)], output='screen')
 
-    drone.write_model(PROJECT / 'sim', yaml.safe_load((config / 'camera.yaml').read_text()))
+    drone.write_model(PROJECT / 'sim', yaml.safe_load(camera_file.read_text()))
     # Folder sendiri: parameter yang tersimpan hanya cocok untuk drone ini
     rootfs = Path.home() / f'px4_{drone.MODEL}'
     rootfs.mkdir(exist_ok=True)
@@ -103,9 +111,10 @@ def setup(context):
                  '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
                  '/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
                  '/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-             ]),
+                 f'{IMU}@sensor_msgs/msg/Imu[gz.msgs.IMU',
+             ], remappings=[(IMU, '/imu')]),
         Node(package='drone_racing', executable='camera_sim', output='screen', parameters=[{
-            'camera': str(config / 'camera.yaml'), 'effects': realism == 'camera'}]),
+            'camera': str(camera_file), 'effects': realism == 'camera'}]),
         *(vio_nodes(config) if nav != 'gps' else []),
     ]
 
@@ -114,6 +123,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('track', default_value='a2rl', description='config/track_<nama>.yaml'),
         DeclareLaunchArgument('nav', default_value='gps', description=' | '.join(NAV_MODES)),
+        DeclareLaunchArgument('camera', default_value='normal', description=' | '.join(CAMERAS)),
         DeclareLaunchArgument('realism', default_value='none', description=' | '.join(REALISM)),
         DeclareLaunchArgument('headless', default_value='false', description='true = tanpa jendela Gazebo'),
         OpaqueFunction(function=setup),

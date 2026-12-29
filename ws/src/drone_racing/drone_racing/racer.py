@@ -34,7 +34,8 @@ def command_acceleration(traj, t, lead):
     """
     now = traj.sample(t)[2]
     _, velocity, acceleration = traj.sample(t + lead)
-    losses = drone.DRAG * velocity + drone.VELOCITY_DAMPING * now
+    body = drone.BODY_DRAG[0] / drone.MASS * np.linalg.norm(velocity)     # drone terbang hampir selalu ke arah depannya
+    losses = (drone.DRAG + body) * velocity + drone.VELOCITY_DAMPING * now
     return acceleration + losses * [1, 1, 0]
 
 
@@ -146,7 +147,9 @@ class Racer(Node):
         previous_yaw = self.yaw
         getattr(self, f'do_{self.state.lower()}')()
         self.yaw_rate += 0.3 * (wrap(self.yaw - previous_yaw) * RATE - self.yaw_rate)
-        if self.state != 'DONE':
+        # Saat mendarat PX4 membuat setpoint sendiri di topik yang sama; dua pengirim membuat motor berebut
+        px4_lands = self.state == 'LAND' and self.status.nav_state == VehicleStatus.NAVIGATION_STATE_AUTO_LAND
+        if self.state != 'DONE' and not px4_lands:
             self.send_setpoint()
 
     def do_wait(self):
