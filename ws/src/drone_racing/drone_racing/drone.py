@@ -27,8 +27,15 @@ PROP_Z = round(SCALE * (drone_mesh.PROP_HEIGHT - drone_mesh.BELLY) - BASE_HEIGHT
 MAX_SPEED = 31268 * 2 * math.pi / 60        # rad/s
 MAX_THRUST = 1.359 * GRAVITY                # newton per motor
 IDLE_SPEED = 150.0
-ROTOR_DRAG = 2.5e-5                         # hambatan per motor: newton / (rad/s x m/s)
+# Hambatan udara drone balap 5.1 inci, diukur dari log terbang sampai 28 m/s (MonoRace, arXiv 2601.15222, Tabel 1),
+# dikalikan massa drone mereka
+ROTOR_DRAG = 5.37e-5 * 0.966                # per motor: newton / (rad/s x m/s)
+BODY_DRAG = (4.10e-3 * 0.966, 1.51e-2 * 0.966)      # depan dan samping: newton / (m/s)^2
 MOMENT_CONSTANT = 0.013                     # torsi / dorong, meter; perkiraan untuk baling-baling 5 inci
+
+MOTOR_LAG = (0.02, 0.03)                    # detik, saat naik dan turun putaran
+ROLLING_MOMENT = 1e-7                       # newton meter / (rad/s x m/s)
+ROTOR_SLOWDOWN = 10                         # Gazebo memutar baling-baling 10x lebih lambat dari putaran aslinya
 
 # Dari segala arah hadap, termasuk baling-baling
 BODY_HALF_WIDTH = math.hypot(ARM_X, ARM_Y) + PROP_RADIUS
@@ -84,11 +91,12 @@ def _parts():
 
 
 PARTS = _parts()
+PROP = Part('disc', (PROP_RADIUS, 0.005), (0, 0, 0), PROP_MASS)
 CAMERA_MASS = 0.010
 MASS = sum(p.mass for p in PARTS) + CAMERA_MASS + len(ROTORS) * PROP_MASS
 THRUST_TO_WEIGHT = len(ROTORS) * MAX_THRUST / (MASS * GRAVITY)
 HOVER_SPEED = MAX_SPEED / math.sqrt(THRUST_TO_WEIGHT)   # rad/s
-DRAG = len(ROTORS) * ROTOR_DRAG * HOVER_SPEED / MASS     # perlambatan per kecepatan mendatar, 1/s
+DRAG = len(ROTORS) * ROTOR_DRAG * HOVER_SPEED / MASS     # perlambatan baling-baling per kecepatan mendatar, 1/s
 VELOCITY_DAMPING = 0.2     # PX4 mengurangi perintah percepatan sebesar ini x percepatan nyata
 
 
@@ -186,7 +194,7 @@ def _camera(camera):
 
 
 def _rotor(i, sx, sy, spin, mesh_uri):
-    disc = Part('disc', (PROP_RADIUS, 0.005), (0, 0, 0), PROP_MASS)
+    disc = PROP
     return f'''
     <link name="rotor_{i}">
       <pose relative_to="base_link">{sx * ARM_X} {sy * ARM_Y} {PROP_Z} 0 0 0</pose>
@@ -202,17 +210,32 @@ def _rotor(i, sx, sy, spin, mesh_uri):
       <jointName>rotor_{i}_joint</jointName>
       <linkName>rotor_{i}</linkName>
       <turningDirection>{'ccw' if spin > 0 else 'cw'}</turningDirection>
-      <timeConstantUp>0.02</timeConstantUp>
-      <timeConstantDown>0.03</timeConstantDown>
+      <timeConstantUp>{MOTOR_LAG[0]}</timeConstantUp>
+      <timeConstantDown>{MOTOR_LAG[1]}</timeConstantDown>
       <maxRotVelocity>{MAX_SPEED:.1f}</maxRotVelocity>
       <motorConstant>{MAX_THRUST / MAX_SPEED ** 2:.5e}</motorConstant>
       <momentConstant>{MOMENT_CONSTANT}</momentConstant>
       <commandSubTopic>command/motor_speed</commandSubTopic>
       <motorNumber>{i}</motorNumber>
-      <rotorDragCoefficient>{ROTOR_DRAG}</rotorDragCoefficient>
-      <rollingMomentCoefficient>1e-07</rollingMomentCoefficient>
-      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+      <rotorDragCoefficient>{ROTOR_DRAG:.4e}</rotorDragCoefficient>
+      <rollingMomentCoefficient>{ROLLING_MOMENT}</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>{ROTOR_SLOWDOWN}</rotorVelocitySlowdownSim>
       <motorType>velocity</motorType>
+    </plugin>'''
+
+
+def _body_drag():
+    """Plugin untuk kapal selam ini menghitung gaya -k |v| v di sumbu badan, sama dengan hambatan udara badan drone.
+
+    Gayanya bekerja di titik nol base_link. Momen k dan m memindahkannya ke pusat massa, setinggi `up`.
+    """
+    (x, y), up = BODY_DRAG, whole()[1][2]
+    return f'''
+    <plugin filename="gz-sim-hydrodynamics-system" name="gz::sim::systems::Hydrodynamics">
+      <link_name>base_link</link_name>
+      <xUabsU>{-x:.6f}</xUabsU><yVabsV>{-y:.6f}</yVabsV>
+      <kVabsV>{up * y:.4e}</kVabsV><mUabsU>{-up * x:.4e}</mUabsU>
+      <disable_added_mass>true</disable_added_mass><disable_coriolis>true</disable_coriolis>
     </plugin>'''
 
 
@@ -232,11 +255,11 @@ def model_sdf(camera, mesh_uri):
       {_visual('body', mesh_uri)}
       {collisions}
       {_sensors()}
-    </link>{_camera(camera)}{''.join(_rotor(i, *r, mesh_uri) for i, r in enumerate(ROTORS))}
+    </link>{_camera(camera)}{''.join(_rotor(i, *r, mesh_uri) for i, r in enumerate(ROTORS))}{_body_drag()}
     <!-- Posisi asli untuk wasit. Tidak dipakai oleh sistem terbang. -->
     <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
       <dimensions>3</dimensions>
-      <odom_publish_frequency>100</odom_publish_frequency>
+      <odom_publish_frequency>250</odom_publish_frequency>
       <odom_topic>/ground_truth</odom_topic>
       <!-- Jangan dihapus: topik bawaannya dibaca PX4 sebagai external vision, jadi posisi asli bocor ke EKF2 -->
       <odom_covariance_topic>/ground_truth_covariance</odom_covariance_topic>

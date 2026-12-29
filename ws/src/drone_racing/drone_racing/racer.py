@@ -34,7 +34,8 @@ def command_acceleration(traj, t, lead):
     """
     now = traj.sample(t)[2]
     _, velocity, acceleration = traj.sample(t + lead)
-    losses = drone.DRAG * velocity + drone.VELOCITY_DAMPING * now
+    body = drone.BODY_DRAG[0] / drone.MASS * np.linalg.norm(velocity)     # drone terbang hampir selalu ke arah depannya
+    losses = (drone.DRAG + body) * velocity + drone.VELOCITY_DAMPING * now
     return acceleration + losses * [1, 1, 0]
 
 

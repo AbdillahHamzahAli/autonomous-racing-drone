@@ -114,7 +114,7 @@ class CameraSim(Node):
             self.pub.publish(self.to_msg(msg, self.lens.view(self.pixels(msg))))
 
     def on_pose(self, msg):
-        """Posisi asli datang 100 Hz, jadi sekaligus menjadi jam untuk keterlambatan."""
+        """Posisi asli datang 250 Hz, jadi sekaligus menjadi jam untuk keterlambatan."""
         now, q = seconds(msg), msg.pose.pose.orientation
         rotation = quat_to_matrix([q.w, q.x, q.y, q.z])
         previous, self.last_pose = self.last_pose, (now, rotation)
