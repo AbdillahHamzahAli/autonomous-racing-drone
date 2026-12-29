@@ -1,4 +1,6 @@
-"""Membuat dataset gate dari Gazebo: sudut untuk YOLO-pose dan topeng bingkai untuk U-Net, dihitung dari posisi gate.
+"""Membuat dataset gate dari Gazebo: sudut untuk YOLO-pose dan topeng bingkai untuk GateNet.
+
+Semuanya dihitung dari posisi gate. Pose kamera dan peta gate tiap foto disimpan di scenes/.
 
 Tiap world adalah aula sim/worlds/arena.sdf dengan gate di tempat acak (sebagian bertumpuk), bukan susunan lintasan
 a2rl, dan pencahayaan acak. World untuk `val` tidak pernah dipakai di `train`. Gambar diberi blur dan derau acak seperti
@@ -233,7 +235,7 @@ def main():
             parser.error(f'{args.output} sudah ada dan bukan dataset; pilih folder lain')
         shutil.rmtree(args.output)
     for split in ('train', 'val'):
-        for kind in ('images', 'labels', 'masks'):
+        for kind in ('images', 'labels', 'masks', 'scenes'):
             (args.output / kind / split).mkdir(parents=True)
     (args.output / 'data.yaml').write_text(
         f'path: {args.output}\ntrain: images/train\nval: images/val\nnames: {{0: gate}}\n'
@@ -288,6 +290,8 @@ def main():
                         cam_rot = rpy_matrix(rpy) @ optical
                         cv2.imwrite(str(args.output / f'masks/{split}/{name}.png'),
                                     gate_mask(gates, directions, pos, cam_rot) * np.uint8(255))
+                        np.savez(args.output / f'scenes/{split}/{name}.npz', position=pos, rotation=cam_rot,
+                                 gates=[[*g.center, g.yaw] for g in gates])
                         lines = label_lines(gates, camera, pos, cam_rot)
                         (args.output / f'labels/{split}/{name}.txt').write_text('\n'.join(lines))
                         done += 1

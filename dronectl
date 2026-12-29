@@ -37,6 +37,7 @@ Pemakaian: ./dronectl [perintah]
   dataset [arg]         Buat dataset gate dari Gazebo
   train [arg]           Latih YOLO-pose dengan dataset itu
   pilot [arg]           Latih pengendali jaringan saraf di simulasi ringan
+  gatenet [arg]         Latih GateNet (penanda bingkai gate) dengan dataset itu
   view                  Lihat kamera drone + hasil deteksi
   shell                 Terminal di dalam container
   start | stop | status | rebuild
@@ -76,6 +77,7 @@ case "$cmd" in
   dataset) start; run ros2 run drone_racing capture_dataset "$@" ;;
   train) start; run /opt/yolo/bin/python /project/training/train.py "$@" ;;
   pilot) start; run /opt/yolo/bin/python /project/training/train_pilot.py "$@" ;;
+  gatenet) start; run /opt/yolo/bin/python /project/training/train_gatenet.py "$@" ;;
   view) start; run ros2 run rqt_image_view rqt_image_view /camera/detections ;;
   *) start; run "$cmd" "$@" ;;
 esac
