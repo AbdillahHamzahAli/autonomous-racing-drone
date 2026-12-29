@@ -147,7 +147,9 @@ class Racer(Node):
         previous_yaw = self.yaw
         getattr(self, f'do_{self.state.lower()}')()
         self.yaw_rate += 0.3 * (wrap(self.yaw - previous_yaw) * RATE - self.yaw_rate)
-        if self.state != 'DONE':
+        # Saat mendarat PX4 membuat setpoint sendiri di topik yang sama; dua pengirim membuat motor berebut
+        px4_lands = self.state == 'LAND' and self.status.nav_state == VehicleStatus.NAVIGATION_STATE_AUTO_LAND
+        if self.state != 'DONE' and not px4_lands:
             self.send_setpoint()
 
     def do_wait(self):

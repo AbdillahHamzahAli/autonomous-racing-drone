@@ -82,3 +82,11 @@ class Pilot(nn.Module):
 
     def forward(self, observation):
         return self.net(observation)
+
+
+def load_pilot(path):
+    """Bobot hasil training/train_pilot.py, tanpa bagian yang hanya dipakai saat melatih."""
+    weights = torch.load(path, map_location='cpu')['agent']
+    pilot = Pilot()
+    pilot.load_state_dict({k.removeprefix('pilot.'): v for k, v in weights.items() if k.startswith('pilot.')})
+    return pilot

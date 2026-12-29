@@ -15,10 +15,11 @@ import yaml
 
 from . import drone, quad
 from .messages import px4_topic
-from .pilot import PERIOD, Pilot, load_gates, observe
+from .pilot import PERIOD, load_gates, load_pilot, observe
 from .planner import plan_to_point
 from .racer import Racer
 
+BRAKING = 5.0       # m/s2, perlambatan rata-rata saat PX4 mengambil alih
 TICKS = round(PERIOD / quad.STEP)      # pesan posisi asli per perintah
 
 
@@ -27,9 +28,8 @@ class NeuralRacer(Racer):
         super().__init__()
         self.track_gates = load_gates(self.declare_parameter('track', '').value)
         camera = yaml.safe_load(open(self.declare_parameter('camera', '').value))
-        weights = torch.load(self.declare_parameter('pilot', '').value, map_location='cpu')['agent']
-        self.pilot = Pilot()
-        self.pilot.load_state_dict({k.removeprefix('pilot.'): v for k, v in weights.items() if k.startswith('pilot.')})
+        self.pilot = load_pilot(self.declare_parameter('pilot', '').value)
+        self.slow_pilot = load_pilot(self.declare_parameter('slow_pilot', '').value)
         self.frame = quad.airframe(camera, 1)
         center = quad.center_of_mass(camera)[1] + [0, 0, drone.BASE_HEIGHT]
         self.center = torch.tensor(center, dtype=torch.float64)[None]
@@ -71,19 +71,22 @@ class NeuralRacer(Racer):
         if self.approaching and ahead[0] >= 0 and ahead[1:].abs().max() < 1.35:
             self.gates_passed += 1
             self.target = (self.target + 1) % len(self.track_gates)
+            if self.gates_passed == self.to_fly:
+                self.pilot = self.slow_pilot    # PX4 tidak sanggup mengerem dari kecepatan balap
             ahead = self.track_gates.to_gate(state.pos, self.target)[0]
         self.approaching = ahead[0] < 0
-        if self.gates_passed == self.to_fly:
+        if self.gates_passed > self.to_fly:
             self.brake(state)
 
     def brake(self, state):
-        """Kembalikan kendali ke PX4 dan berhenti di depan sana."""
-        vel = state.vel[0].numpy().astype(float)
-        speed = np.linalg.norm(vel)
-        goal = state.pos[0].numpy() + vel * 0.6
+        """Kembalikan kendali ke PX4: berhenti ke arah gate berikutnya, jauh sebelum sampai di sana."""
+        pos, vel = state.pos[0].numpy().astype(float), state.vel[0].numpy().astype(float)
+        speed = max(np.linalg.norm(vel), 1.0)
+        ahead = self.track_gates.center[self.target[0]].numpy() - pos
+        self.yaw = math.atan2(ahead[1], ahead[0])
+        goal = pos + speed ** 2 / (2 * BRAKING) * np.array([math.cos(self.yaw), math.sin(self.yaw), 0.0])
         goal[2] = self.height
-        self.yaw = math.atan2(vel[1], vel[0])
-        self.start(plan_to_point(state.pos[0].numpy().astype(float), vel, np.zeros(3), goal, max(speed, 2.0)))
+        self.start(plan_to_point(pos, vel, np.zeros(3), goal, speed))
         self.done_pub.publish(Empty())
         self.set_state('BRAKE')
 

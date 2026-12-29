@@ -30,7 +30,8 @@ def setup(context):
         return [referee, ExecuteProcess(output='screen', cmd=[
             '/opt/yolo/bin/python', '-m', 'drone_racing.neural_racer', '--ros-args', '-p', 'use_sim_time:=true',
             '-p', f'track:={track_file}', '-p', f'camera:={share / "config/camera.yaml"}', '-p', f'laps:={laps}',
-            '-p', f'pilot:={Path(PROJECT) / arg("pilot")}'])]
+            '-p', f'pilot:={Path(PROJECT) / arg("pilot")}',
+            '-p', f'slow_pilot:={PROJECT}/models/pilot_slow.pt'])]
     actions = [
         referee,
         Node(package='drone_racing', executable='racer', output='screen', parameters=[sim_time, {
