@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ulangi lomba beberapa kali dan catat satu baris per penerbangan ke runs/batch.tsv.
-# Pemakaian (di host): scripts/batch.sh JUMLAH [argumen trial ...]   contoh: scripts/batch.sh 5 nav:=vio track:=slalom
+# Pemakaian (di host): scripts/batch.sh JUMLAH [argumen trial ...]   contoh: scripts/batch.sh 5 nav:=vio speed:=8.0
 set -uo pipefail
 cd "$(dirname "$0")/.."
 count=$1; shift

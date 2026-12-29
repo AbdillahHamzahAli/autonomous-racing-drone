@@ -78,15 +78,14 @@
 <!-- ABOUT THE PROJECT -->
 ## About The Project
 
-![Left: the drone flying the oval track, seen from behind. Right: its camera with the detected gate corners][demo]
+![Left: the drone flying an outdoor track with orange gates, seen from behind. Right: its camera with the detected gate corners][demo]
 
-_A race at `speed:=8.0 max_accel:=8.0` without GPS (`nav:=vio`). Left: the recorded flight replayed with a camera behind the
+_Recorded on an earlier outdoor track that has since been replaced by the indoor arena. A race at `speed:=8.0 max_accel:=8.0` without GPS (`nav:=vio`). Left: the recorded flight replayed with a camera behind the
 drone, and a map of the flown path. Right: the drone's camera with the gate corners found by YOLO._
 
-The drone is **not told where the gates are**. It only knows how many gates a lap has and how large the
-opening is (1.5 m). It takes off, finds the gates with its camera, builds a map of them while flying, and plans a
-smooth path through each one. On the `a2rl` track it also gets
-[rough hints](#indoor-arena).
+The drone is **not told exactly where the gates are**. It knows the order of the gates, their
+[rough positions](#indoor-arena), and how large the opening is (1.5 m). It takes off, finds the gates with its camera,
+measures where they really are while flying, and plans a smooth path through each one.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -98,7 +97,7 @@ smooth path through each one. On the `a2rl` track it also gets
 
 _Editable source: [`images/how-it-works.excalidraw`](images/how-it-works.excalidraw), open it at [excalidraw.com](https://excalidraw.com)._
 
-- **First lap:** the drone flies to the nearest gate ahead. **Later laps** repeat the order of the first.
+- **Gate order** comes from the hints. The camera measures the exact position of each gate.
 - **Own position** comes from the PX4 estimator. By default it uses simulated GPS, IMU, magnetometer, and barometer.
   With `nav:=vio` it uses only the camera and the IMU, see [Flying Without GPS](#flying-without-gps).
 - **The referee** uses the true position from Gazebo, which the flight system never sees.
@@ -116,68 +115,32 @@ PX4 settings, and the body size used by the referee come from the parts table in
 | Mass | 0.64 kg, including a 6S battery and a computer for the detector |
 | Motor to motor | 220 mm diagonal, 5-inch propellers |
 | Thrust-to-weight ratio | 8.5, from a bench test of a 2207 1950KV motor on 6S |
-| Camera | 640 × 480 at 30 Hz, 100° wide, tilted up 10° |
+| Camera | 640 × 480 at 30 Hz, 120° fisheye lens, tilted up 25° |
 
 The part masses and the propeller torque are estimates, not measurements of a real drone. The simulated camera sits 4 cm in
 front of the lens of the 3D model, so that the propellers stay out of the image.
 
 ### Results
 
-Races flown with camera-based gate detection and scored by the referee (24 December 2026), at the default `speed` 5 and
-`max_accel` 6:
+Races without GPS and with the [realistic camera](#realistic-camera) (`nav:=vio realism:=camera`, 28 December 2026):
 
-| Track | Position source | Runs | Gates passed | Median time (s) | Smallest clearance |
+| `speed` and `max_accel` | Races | Gates passed | Median time (s) | Median clearance | Smallest clearance |
 |---|---|---|---|---|---|
-| oval | GPS | 3 | 18/18 | 9.3 | 0.38 m |
-| oval, 3 laps | GPS | 1 | 18/18 | 33.8 | 0.37 m |
-| slalom | GPS | 3 | 21/21 | 12.7 | 0.40 m |
-| stacked | GPS | 3 | 24/24 | 19.8 | 0.27 m |
-| oval | camera + IMU | 4 | 24/24 | 9.5 | 0.29 m |
-| oval, 3 laps | camera + IMU | 1 | 18/18 | 33.5 | 0.33 m |
-| oval, 8 laps | camera + IMU | 1 | 48/48 | 96.8 | 0.27 m |
-| slalom | camera + IMU | 3 | 21/21 | 12.7 | 0.43 m |
-| stacked | camera + IMU | 3 | 24/24 | 19.5 | 0.32 m |
+| 5 and 6 | 2 | 22/22 | 38.0 | 0.43 m | 0.43 m |
+| 8 and 8 | 4 | 44/44 | 25.6 | 0.47 m | 0.46 m |
+| 11 and 11 | 5 | 55/55 | 20.3 | 0.42 m | 0.35 m |
 
 The time runs from the first gate to the last. Clearance is the estimated gap between the propeller tips and the gate
-frame.
+frame at the tightest gate of a race.
 
-These runs were flown before the 3D model and the faster tilt response were added. With both, one run per track and
-position source passed all 42 gates, with a smallest clearance of 0.35 m.
+The drone asks for extra acceleration to make up for air drag and for the damping in PX4 (see
+[Technical Notes](#technical-notes)). Without this, flown in turns with the races above, the median clearance was 0.21 m
+at 11 m/s and 0.31 m at 8 m/s, and the drone went up to 0.47 m wide in the sharp turn before the last gate. The lap times
+were the same.
 
-The highest speed at which the drone passed five races in a row without touching a gate, with `max_accel` set to the same
-number as `speed`:
-
-| Track | Position source | `speed` (m/s) | Real top speed (m/s) | Median time (s) | Smallest clearance |
-|---|---|---|---|---|---|
-| oval | GPS | 10 | 7.7 | 7.3 | 0.24 m |
-| oval | camera + IMU | 10 | 9.0 | 7.3 | 0.04 m |
-| slalom | GPS | 11 | 9.9 | 9.0 | 0.25 m |
-| slalom | camera + IMU | 11 | 10.8 | 9.1 | 0.18 m |
-| stacked | GPS | 11 | 8.7 | 14.9 | 0.12 m |
-| stacked | camera + IMU | 11 | 9.0 | 14.3 | 0.11 m |
-
-One step (1 m/s) faster, at least one of up to five races failed on every track, with GPS as well as with camera and IMU.
-The accelerometer logs of the 30 races in this table show no collisions. The motors never used more than 20% of their
-thrust. The limit is how closely the drone follows its path: it reaches the requested acceleration about 0.2 s late.
-
-The `splits` track (27 December 2026) contains a split-S: the drone flies through the upper opening of a double gate, dives
-while turning back, and returns through the lower opening in the opposite direction.
-
-| Position source | `speed` and `max_accel` | Runs | Gates passed | Upper to lower opening (s) | Smallest clearance |
-|---|---|---|---|---|---|
-| GPS | 5 and 6 | 2 | 14/14 | 2.1-2.2 | 0.31 m |
-| GPS | 8 and 8 | 1 | 7/7 | 1.9 | 0.36 m |
-| GPS | 11 and 11 | 3 | 21/21 | 1.7-1.8 | 0.19 m |
-| camera + IMU | 5 and 6 | 1 | 7/7 | 2.2 | 0.46 m |
-| camera + IMU, 3 laps | 5 and 6 | 1 | 21/21 | not recorded | 0.31 m |
-| camera + IMU | 8 and 8 | 1 | 7/7 | 2.0 | 0.37 m |
-| camera + IMU | 11 and 11 | 2 | 14/14 | 1.5-1.6 | 0.28 m |
-
-On images from worlds it was not trained on, the detector reaches a corner mAP50 of 0.973 on 240 images of separate
-gates, 0.981 on 120 images that include stacked gates, and 0.962 on 200 images of the purple arena gates. In a recorded
-flight on the `a2rl` track, which was not used for training, it found all 162 fully visible gates between 2.5 and 12 m
-away, and 232 of 283 between 12 and 25 m. It takes 11-13 ms per
-image on an RTX 3050 Laptop GPU.
+On 240 images of random gate layouts that were not used for training, the detector reaches a corner mAP50 of 0.977. With
+the confidence limit used in flight it finds 575 of the 696 gates that have all four corners in view, with a median corner
+error of 0.9 pixels.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -251,13 +214,6 @@ The trained detector is included in `models/gate_pose.pt`, so no training is nee
 ./dronectl view     # optional: camera image with detections
 ```
 
-The track is chosen in both terminals, the position source only in `sim`. For example, the stacked gates without GPS:
-
-```sh
-./dronectl sim track:=stacked nav:=vio    # terminal 1
-./dronectl race track:=stacked            # terminal 2
-```
-
 To race again, stop `sim` with Ctrl+C and start it again, so the drone returns to the start.
 
 | `race` argument | Default | Meaning |
@@ -265,7 +221,7 @@ To race again, stop `sim` with Ctrl+C and start it again, so the drone returns t
 | `speed:=3.0` | `5.0` | cruise speed, m/s |
 | `max_accel:=5.0` | `6.0` | acceleration limit of the path, m/s² |
 | `laps:=2` | `1` | number of laps |
-| `track:=slalom` | `oval` | `oval`, `slalom`, `stacked`, `splits`, or `a2rl`; pass the same value to `sim` |
+| `track:=<name>` | `a2rl` | a [custom track](#custom-tracks); pass the same value to `sim` |
 | `vision:=false` | `true` | read gate positions from the track file, for debugging |
 
 Run `./dronectl help` for all commands. The command-line output is in Indonesian.
@@ -283,45 +239,43 @@ Run `./dronectl help` for all commands. The command-line output is in Indonesian
 | `vio` | camera and IMU, combined by [OpenVINS](https://github.com/rpng/open_vins) |
 | `shadow` | same as `gps`, with OpenVINS running alongside so its drift can be measured |
 
-The VIO position slowly drifts: up to 0.3 m in one to three laps and 0.9 m over 8 laps (448 m). The drone still
+The VIO position slowly drifts: its largest error was between 0.3 and 0.5 m in the races above. The drone still
 passes the gates because it keeps measuring them, so the gate map drifts along with its own position.
 
 If VIO stops during a race, the drone brakes and lands. Without any position source it still slides sideways, and in a
 test it touched the ground at about 4.5 m/s.
 
-### Indoor Arena
-
-`track:=a2rl` is an 11-gate course in an indoor hall made in Blender, with purple gates and a split-S:
+### Realistic Camera
 
 ```sh
-./dronectl sim track:=a2rl nav:=vio     # terminal 1
-./dronectl race track:=a2rl             # terminal 2
+./dronectl sim nav:=vio realism:=camera
 ```
 
-The nearest gate ahead is often not the next one here. So on this track the drone is given hints: the order of the gates
+`realism:=camera` adds motion blur from rotation (5 ms exposure), sensor noise, and a 30 ms delay to every image. The
+default, `realism:=none`, keeps the images clean. The fisheye lens is always on. Blur from forward motion and rolling
+shutter are not simulated.
+
+### Indoor Arena
+
+The race takes place in an indoor hall made in Blender. The course has 11 purple gates, two of them double, and a split-S:
+the drone flies through the upper opening of a double gate, dives while turning back, and returns through the lower
+opening.
+
+The nearest gate ahead is often not the next one here. So the drone is given hints: the order of the gates
 and their positions rounded to 1 m, up to 0.9 m off. The camera measures the exact position of each gate during the flight.
 
-Races on camera and IMU only (27 December 2026):
-
-| `speed` and `max_accel` | Runs | Gates passed | Median time (s) | Smallest clearance |
-|---|---|---|---|---|
-| 5 and 6 | 2 | 22/22 | 35.3 | 0.34 m |
-| 5 and 6, 2 laps | 1 | 22/22 | 75.7 | 0.31 m |
-| 8 and 8 | 2 | 22/22 | 25.5 | 0.37 m |
-| 11 and 11 | 1 | 11/11 | 22.1 | 0.07 m |
-
-With `vision:=false` the gate positions come from the track file. Then nothing corrects the drift of the VIO position, and
-the smallest clearance at 8 m/s was only 0.03 m.
+With `vision:=false` the gate positions come from the track file instead of the camera. With `nav:=vio`, nothing then
+corrects the drift of the position.
 
 ### Automated Trials
 
 Fly one full race without a window and print the referee's result:
 
 ```sh
-./dronectl trial track:=slalom speed:=4.0
-./dronectl trial track:=stacked nav:=vio
+./dronectl trial speed:=4.0
+./dronectl trial nav:=vio realism:=camera
 TRIAL_TIMEOUT=150 ./dronectl trial laps:=3
-scripts/batch.sh 5 nav:=vio track:=slalom    # 5 races, one line each in runs/batch.tsv
+scripts/batch.sh 5 nav:=vio speed:=8.0    # 5 races, one line each in runs/batch.tsv
 ```
 
 To measure the position error, record a trial and compare it with the true position:
@@ -335,41 +289,29 @@ TRIAL_BAG=full ./dronectl trial nav:=shadow
 
 ### Custom Tracks
 
-Add `ws/src/drone_racing/config/track_<name>.yaml`, run `./dronectl build`, then pass `track:=<name>` to both `sim`
-and `race`. The Gazebo world is generated from that file. Keep gates at least 3 m apart, and make sure the next gate is
-visible after passing the previous one.
+1. Make a Gazebo world with the gates in it and save it in `sim/worlds`. `arena.sdf` is an example.
+2. Copy `ws/src/drone_racing/config/track_a2rl.yaml` to `track_<name>.yaml`. Set `world` to your file and list the gates
+   in flying order. The positions must match the world, because the referee only reads this list.
+3. Run `./dronectl build`, then pass `track:=<name>` to both `sim` and `race`.
 
-Two gates may also be stacked, as in `track_stacked.yaml`: same x and y, with the upper gate 2 m above the lower one so
-that their frames touch. The opening that is closer to the drone's height is flown first:
+For a split-S, list the lower gate directly after the upper one with the opposite `yaw`, and keep about 4 m free behind
+them.
 
-- **Lower opening first:** place the other gates so that the drone turns around before it reaches the upper opening.
-- **Upper opening first:** the drone turns back right behind the gate and returns through the lower opening (split-S), as
-  in `track_splits.yaml`. List the lower gate directly after the upper one with the opposite `yaw`, and keep about 4 m
-  free behind them.
-
-A track can also use a finished world: set `world: <file>.sdf`, a file in `sim/worlds`. Its gates must match the `gates`
-list, because the referee only reads that list. With `vision:=false` the drone flies the gates in the listed order.
-
-If the nearest gate ahead is not always the next one, set `hints: true`. The drone then gets the order of the gates and
-their rounded positions, and still measures the exact positions with its camera.
+`hints: true` gives the drone the order of the gates and their rounded positions. Without it, the drone flies to the
+nearest gate ahead on the first lap and repeats that order later, so the nearest gate ahead must always be the next one.
 
 ### Retraining the Detector
 
 Retrain when the shape, color, or size of the gates changes. Labels are computed from the known gate positions, so
-nothing is labeled by hand. The random worlds include stacked gates.
+nothing is labeled by hand. Each world is the indoor hall with the purple gates, some of them stacked, at random places.
 
 ```sh
-./dronectl dataset  # random worlds → data/gates
-./dronectl train    # → models/gate_pose.pt
+./dronectl dataset  # random worlds → data/gates_arena
+./dronectl train --base gate_pose.pt --epochs 20    # → models/gate_pose.pt
 ```
 
-`./dronectl dataset --arena` places the purple gates at random in the indoor hall and writes to `data/gates_arena`. The
-included detector was trained on all gate types together. To add a gate type without losing the old ones, list every
-dataset in one YAML file and continue from the current model:
-
-```sh
-./dronectl train --data /project/data/gates_all.yaml --base gate_pose.pt --epochs 10
-```
+`--base gate_pose.pt` continues from the current model. Without it, training starts from the general YOLO model and needs
+more epochs. `--data` selects another dataset, and `--name` the folder in `runs/` for the training log.
 
 ### Project Structure
 
@@ -393,8 +335,17 @@ dataset in one YAML file and continue from the current model:
   The cut positions are measured for this file, so another 3D model needs its own values.
 - OpenVINS officially supports ROS 2 only up to Humble. `docker/Dockerfile` patches it for Jazzy, and also makes it
   publish its position before the drone first moves, because PX4 needs a position to take off.
-- OpenVINS treats the drone as standing still while the image barely moves (`zupt_max_disparity`). In a large hall a
-  vertical takeoff moves the image very little, so the limit is 0.05 pixels. At 0.5 the height was 3.4 m off within 4 s.
+- OpenVINS treats the drone as standing still while the image barely moves (`zupt_max_disparity`) or while the IMU
+  measures no motion (`zupt_chi2_multipler`). In a large hall a vertical takeoff moves the image very little, so the image
+  limit is 0.05 pixels. At 0.5 the height was 3.4 m off within 4 s. Camera noise alone moves the image more than that, so
+  the IMU check is what lets the drone take off with `realism:=camera`.
+- Gazebo renders a normal wide image. The `camera_sim` node bends it into the fisheye image and adds the camera effects.
+- PX4 does not know about air drag (0.18 m/s² per m/s, from the rotor model in Gazebo), and its velocity controller takes
+  away 20% of every acceleration (`MPC_XY_VEL_D_ACC`). PX4 corrects both only after the drone has left its path, and the
+  correction still pushes in the old direction after a sharp turn. So `racer.py` adds both to the acceleration it sends,
+  using the values in `drone.py`.
+- `docker/openvins-fisheye.patch` keeps OpenVINS alive when a tracked point leaves the fisheye image. Without it, OpenVINS
+  crashed in 2 of 8 races at 11 m/s. Run `./dronectl rebuild` once if your image is older than this patch.
 - PX4 reads `/model/<name>/odometry_with_covariance` from Gazebo as external vision. The referee's odometry plugin
   must not use that topic, or `nav:=vio` would fly on the true position. A test checks this.
 - The split-S needs a faster descent and more tilt than PX4 allows by default, so `sim.launch.py` raises

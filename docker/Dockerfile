@@ -53,13 +53,15 @@ RUN python3 -m venv --system-site-packages /opt/yolo \
 
 # OpenVINS (odometri kamera + IMU). Resminya hanya sampai Humble: di Jazzy header *.h ini sudah menjadi *.hpp.
 # Perubahan kedua (VioManager.h): aslinya odometri baru terbit setelah drone bergerak, padahal PX4 butuh posisi
-# untuk lepas landas.
+# untuk lepas landas. Patch: tanpa itu, titik yang keluar dari gambar fisheye membuat OpenVINS mati di tengah lomba.
 ARG OPENVINS_COMMIT=69488123ed9362dd44b6f28e7f4680abbff1442b
+COPY openvins-fisheye.patch /tmp/
 RUN apt-get update && apt-get install -y --no-install-recommends libceres-dev \
       libboost-date-time-dev libboost-filesystem-dev libboost-system-dev libboost-thread-dev \
  && rm -rf /var/lib/apt/lists/* \
  && git clone -q https://github.com/rpng/open_vins.git /opt/openvins/src/open_vins \
  && cd /opt/openvins && git -C src/open_vins checkout -q ${OPENVINS_COMMIT} \
+ && git -C src/open_vins apply /tmp/openvins-fisheye.patch \
  && sed -i -E 's#<((tf2_geometry_msgs|image_transport|cv_bridge)/[a-z0-9_]+)\.h>#<\1.hpp>#' \
       src/open_vins/ov_msckf/src/ros/ROS2Visualizer.h src/open_vins/ov_msckf/src/ros/ROSVisualizerHelper.h \
  && sed -i 's/return is_initialized_vio && timelastupdate != -1;/return is_initialized_vio;/' \

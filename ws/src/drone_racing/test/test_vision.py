@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from drone_racing.capture_dataset import hidden
+from drone_racing.capture_dataset import hidden, inside_frame
 from drone_racing.gate_map import GateMap
 from drone_racing.gate_pose import estimate_gate, load_camera
 from drone_racing.geometry import matrix_to_quat, px4_quat_to_enu_matrix, quat_to_matrix, wrap
@@ -107,7 +107,7 @@ def test_accurate_view_beats_wrong_far_estimate():
 
 
 def test_close_view_corrects_biased_far_view():
-    """Kasus nyata di lintasan slalom: ratusan pengamatan jauh yang bias tidak boleh mengunci peta."""
+    """Kasus nyata: ratusan pengamatan jauh yang bias tidak boleh mengunci peta."""
     gate_map = GateMap()
     for _ in range(300):
         gate_map.update([seen(22.9, 8.4, distance=24, sigma=1.4)])
@@ -146,5 +146,14 @@ def test_label_hides_corners_behind_a_nearer_frame():
     near, far = Gate(np.array([5.0, 0, 2.0]), 0.0), Gate(np.array([10.0, 1.2, 2.0]), 0.0)
     eye = np.array([0.0, 0, 2.0])
     # Dua sudut kiri tertutup bingkai gate dekat, dua sudut kanan terlihat lewat lubangnya
-    assert hidden(far.corners(1.5), [near], eye, bar=0.6).tolist() == [True, False, False, True]
-    assert not hidden(near.corners(1.5), [far], eye, bar=0.6).any()
+    assert hidden(far.corners(1.5), [near], eye).tolist() == [True, False, False, True]
+    assert not hidden(near.corners(1.5), [far], eye).any()
+
+
+@pytest.mark.parametrize('pos, expected', [
+    ((5.03, 1.26, 2.0), True),     # di dalam tiang bingkai
+    ((5.03, 0.0, 2.0), False),     # di tengah lubang
+    ((4.0, 1.26, 2.0), False),     # di depan tiang
+])
+def test_dataset_camera_is_never_inside_a_gate_frame(pos, expected):
+    assert inside_frame(np.array(pos), Gate(np.array([5.0, 0, 2.0]), 0.0)) == expected

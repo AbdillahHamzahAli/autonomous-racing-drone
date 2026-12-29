@@ -1,9 +1,8 @@
 """Membuat dataset YOLO-pose dari Gazebo. Label dihitung dari posisi gate, tanpa pelabelan manual.
 
-Tiap world punya susunan gate (sebagian bertumpuk), warna, tanah, dan pencahayaan acak. World untuk `val` tidak pernah
-dipakai di `train`.
-
---arena: gate ungu dengan letak acak di dalam aula sim/worlds/arena.sdf, bukan susunan lintasan a2rl.
+Tiap world adalah aula sim/worlds/arena.sdf dengan gate di tempat acak (sebagian bertumpuk), bukan susunan lintasan
+a2rl, dan pencahayaan acak. World untuk `val` tidak pernah dipakai di `train`. Gambar diberi blur dan derau acak seperti
+kamera sungguhan.
 """
 import argparse
 import math
@@ -25,52 +24,28 @@ from ros_gz_interfaces.msg import Entity
 from ros_gz_interfaces.srv import ControlWorld, SetEntityPose
 from sensor_msgs.msg import Image
 
+from .camera_sim import EXPOSURE, Lens, add_noise
 from .gate_pose import load_camera
-from .make_world import gate_sdf, renamed_world, scenery_sdf, world_sdf
+from .make_world import renamed_world
 from .track import Gate
 
-INNER, BAR, DEPTH = 1.5, 0.25, 0.12
+INNER, BAR, DEPTH = 1.5, 0.6, 0.2   # ukuran arena_gate, meter
 STACKED = 0.35   # peluang sebuah gate punya pasangan yang menempel di atasnya
-ARENA_BAR, ARENA_DEPTH = 0.6, 0.2
-ARENA_LOW, ARENA_HIGH = np.array([-7.0, -20.0]), np.array([86.0, 4.0])   # daerah gate; dinding 3 m di luarnya
+AREA_LOW, AREA_HIGH = np.array([-7.0, -20.0]), np.array([86.0, 4.0])   # daerah gate; dinding 3 m di luarnya
 STEP = 0.004   # langkah fisika world, detik
 
 
-def random_world(rng):
-    gates = []
-    while len(gates) < rng.integers(4, 8):
-        center = np.array([*rng.uniform(-12, 12, 2), rng.uniform(1.2, 3.2)])
-        if all(np.linalg.norm(center[:2] - g.center[:2]) > 4.0 for g in gates):
-            yaw, stacked = rng.uniform(-math.pi, math.pi), rng.random() < STACKED
-            if stacked:
-                center[2] = rng.uniform(1.1, 1.6)
-                gates.append(Gate(center + [0, 0, INNER + 2 * BAR], yaw))
-            gates.append(Gate(center, yaw))
-    body = ''
-    for i, gate in enumerate(gates):
-        color = np.clip(np.array([1.0, 0.33, 0.02]) * rng.uniform(0.6, 1.1) + rng.uniform(-0.08, 0.08, 3), 0, 1)
-        body += gate_sdf(f'gate_{i}', gate, INNER, BAR, DEPTH, color)
-    body += scenery_sdf(gates, rng, count=int(rng.integers(5, 25)))
-    body += '<include><uri>model://capture_camera</uri><name>capture_camera</name><pose>0 0 2 0 0 0</pose></include>'
-    sun_dir = [*rng.uniform(-0.8, 0.8, 2), -rng.uniform(0.4, 1.0)]
-    base = rng.uniform(0.2, 0.7)
-    sdf = world_sdf(body, ground=np.clip(base + rng.uniform(-0.12, 0.12, 3), 0, 1), sky=rng.uniform(0.35, 1.0, 3),
-                    ambient=round(rng.uniform(0.25, 0.8), 2), sun=round(rng.uniform(0.4, 1.0), 2),
-                    sun_dir=sun_dir, name='capture')
-    return gates, sdf
-
-
-def random_arena(rng, sdf):
+def random_world(rng, sdf):
     """Aula arena.sdf dengan gate di tempat acak. Gate atas tergantung tepat di atas gate bawah."""
     gates, body = [], ''
     while len(gates) < 14:
-        center = np.array([*rng.uniform(ARENA_LOW, ARENA_HIGH), INNER / 2 + ARENA_BAR + 0.1])
+        center = np.array([*rng.uniform(AREA_LOW, AREA_HIGH), INNER / 2 + BAR + 0.1])
         if any(np.linalg.norm(center[:2] - g.center[:2]) < 5.0 for g in gates):
             continue
         yaw = rng.uniform(-math.pi, math.pi)
         stack = [('arena_gate', center)]
         if rng.random() < STACKED:
-            stack.append(('arena_gate_atas', center + [0, 0, INNER + 2 * ARENA_BAR]))
+            stack.append(('arena_gate_atas', center + [0, 0, INNER + 2 * BAR]))
         for model, position in stack:
             body += f'<include><name>gate_{len(gates)}</name><uri>model://{model}</uri>' \
                     f'<pose>{" ".join(f"{v:.4f}" for v in position)} 0 0 {yaw:.5f}</pose></include>'
@@ -83,26 +58,29 @@ def random_arena(rng, sdf):
     return gates, renamed_world(sdf, 'capture').replace('</world>', body + '</world>')
 
 
-def random_arena_view(gates, rng):
-    """Seperti random_view, tetapi di dalam aula dan lebih sering miring seperti saat balapan."""
+def inside_frame(pos, gate, margin=0.1):
+    """Kamera menembus bingkai: tidak mungkin terjadi pada drone, dan gate lain keliru dianggap tertutup."""
+    offset = pos - gate.center
+    reach = max(abs(offset @ gate.right), abs(offset[2]))
+    return abs(offset @ gate.normal) < DEPTH / 2 + margin and INNER / 2 - margin < reach < INNER / 2 + BAR + margin
+
+
+def random_view(gates, rng):
+    """Posisi dan rotasi FLU kamera di dalam aula: kira-kira menghadap salah satu gate, seperti saat balapan."""
     while True:
-        pos, rpy = random_view(gates, rng, roll=0.35)
-        if (pos[:2] > ARENA_LOW - 2).all() and (pos[:2] < ARENA_HIGH + 2).all():
+        gate = gates[rng.integers(len(gates))]
+        side = rng.choice([-1, 1])
+        angle = gate.yaw + (0 if side > 0 else math.pi) + rng.uniform(-1.0, 1.0)
+        dist = rng.uniform(1.0, 15.0)
+        pos = gate.center - dist * np.array([math.cos(angle), math.sin(angle), 0])
+        pos[2] = np.clip(gate.center[2] + rng.normal(0, 0.6), 0.4, 4.5)
+        to_gate = gate.center - pos
+        yaw = math.atan2(to_gate[1], to_gate[0]) + rng.normal(0, 0.4)
+        pitch = -math.atan2(to_gate[2], np.linalg.norm(to_gate[:2])) + rng.normal(0, 0.3)
+        rpy = np.array([rng.normal(0, 0.35), pitch, yaw])
+        in_hall = (pos[:2] > AREA_LOW - 2).all() and (pos[:2] < AREA_HIGH + 2).all()
+        if in_hall and not any(inside_frame(pos, g) for g in gates):
             return pos, rpy
-
-
-def random_view(gates, rng, roll=0.2):
-    """Posisi dan rotasi FLU kamera: kira-kira menghadap salah satu gate, seperti saat terbang."""
-    gate = gates[rng.integers(len(gates))]
-    side = rng.choice([-1, 1])
-    angle = gate.yaw + (0 if side > 0 else math.pi) + rng.uniform(-1.0, 1.0)
-    dist = rng.uniform(1.0, 15.0)
-    pos = gate.center - dist * np.array([math.cos(angle), math.sin(angle), 0])
-    pos[2] = np.clip(gate.center[2] + rng.normal(0, 0.6), 0.4, 4.5)
-    to_gate = gate.center - pos
-    yaw = math.atan2(to_gate[1], to_gate[0]) + rng.normal(0, 0.3)
-    pitch = -math.atan2(to_gate[2], np.linalg.norm(to_gate[:2])) + rng.normal(0, 0.18)
-    return pos, np.array([rng.normal(0, roll), pitch, yaw])
 
 
 def rpy_matrix(rpy):
@@ -118,7 +96,7 @@ def rpy_quaternion(rpy):
             cr * cp * sy - sr * sp * cy, cr * cp * cy + sr * sp * sy)
 
 
-def hidden(points, others, cam_pos, bar):
+def hidden(points, others, cam_pos):
     """Titik mana yang tertutup bingkai gate lain yang lebih dekat ke kamera."""
     result = np.zeros(len(points), bool)
     for other in others:
@@ -127,11 +105,11 @@ def hidden(points, others, cam_pos, bar):
             t = (other.center - cam_pos) @ other.normal / (rays @ other.normal)
         hit = cam_pos + t[:, None] * rays - other.center
         reach = np.maximum(np.abs(hit @ other.right), np.abs(hit[:, 2]))
-        result |= (t > 0) & (t < 0.98) & (reach > INNER / 2) & (reach < INNER / 2 + bar)
+        result |= (t > 0) & (t < 0.98) & (reach > INNER / 2) & (reach < INNER / 2 + BAR)
     return result
 
 
-def label_lines(gates, camera, cam_pos, cam_rot, bar=BAR, depth=DEPTH):
+def label_lines(gates, camera, cam_pos, cam_rot):
     """Satu baris per gate: kelas, kotak, lalu 4 sudut (x, y, terlihat), semuanya ternormalisasi."""
     lines = []
     scale = np.array([camera.width, camera.height])
@@ -143,12 +121,12 @@ def label_lines(gates, camera, cam_pos, cam_rot, bar=BAR, depth=DEPTH):
         if offset @ gate.normal < 0:    # dilihat dari belakang: urutan sudut mengikuti sisi kamera
             gate = Gate(gate.center, gate.yaw + math.pi)
         inner = camera.project(gate.corners(INNER), cam_pos, cam_rot)
-        faces = np.concatenate([gate.corners(INNER + 2 * bar) + s * depth / 2 * gate.normal for s in (-1, 1)])
+        faces = np.concatenate([gate.corners(INNER + 2 * BAR) + s * DEPTH / 2 * gate.normal for s in (-1, 1)])
         outer = camera.project(faces, cam_pos, cam_rot)
         if not (np.isfinite(inner).all() and np.isfinite(outer).all()):
             continue
         others = [g for g in gates if np.linalg.norm(g.center - gate.center) > 0.01]
-        visible = camera.inside(inner) & ~hidden(gate.corners(INNER), others, cam_pos, bar)
+        visible = camera.inside(inner) & ~hidden(gate.corners(INNER), others, cam_pos)
         if visible.sum() < 2:
             continue
         low, high = np.clip(outer.min(0), 0, scale) / scale, np.clip(outer.max(0), 0, scale) / scale
@@ -190,6 +168,14 @@ class Capture(Node):
     def stamp(self):
         return self.image.header.stamp.sec + self.image.header.stamp.nanosec * 1e-9 if self.image else -1.0
 
+    def fresh(self, moved_at):
+        """Gambar dibuat setelah kamera pindah.
+
+        Gambar terakhir dari world sebelumnya bisa masih tersimpan. Cap waktunya lebih maju dari jam world baru, jadi
+        batas atas wajib ada: tanpa itu gambar lama dipakai berulang kali dengan label yang salah.
+        """
+        return moved_at + 0.02 < self.stamp() < self.sim_time + STEP / 2
+
     def shoot(self, pos, rpy):
         """Pindahkan kamera, majukan simulasi, lalu ambil gambar yang pasti dibuat setelah pindah."""
         pose = Pose()
@@ -202,7 +188,7 @@ class Capture(Node):
             return None
         for _ in range(100):
             rclpy.spin_once(self, timeout_sec=0.02)
-            if self.stamp() > moved_at + 0.02:
+            if self.fresh(moved_at):
                 m = self.image
                 return np.frombuffer(m.data, np.uint8).reshape(m.height, m.width, 3)[:, :, ::-1]
         return None
@@ -211,17 +197,13 @@ class Capture(Node):
 def main():
     project = Path(os.environ.get('PROJECT_DIR', '/project'))
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--arena', action='store_true', help='gate ungu di dalam aula arena.sdf')
-    parser.add_argument('--output', type=Path, help='bawaan: data/gates atau data/gates_arena')
+    parser.add_argument('--output', type=Path, default=project / 'data/gates_arena')
     parser.add_argument('--train', type=int, default=1600)
     parser.add_argument('--val', type=int, default=240)
     parser.add_argument('--per-world', type=int, default=40)
     parser.add_argument('--seed', type=int, default=1)
     args = parser.parse_args()
-    args.output = args.output or project / ('data/gates_arena' if args.arena else 'data/gates')
-    arena = (project / 'sim/worlds/arena.sdf').read_text() if args.arena else None
-    view = random_arena_view if arena else random_view
-    frame_size = (ARENA_BAR, ARENA_DEPTH) if arena else (BAR, DEPTH)
+    arena = (project / 'sim/worlds/arena.sdf').read_text()
     if args.output.exists():
         if not (args.output / 'data.yaml').exists():
             parser.error(f'{args.output} sudah ada dan bukan dataset; pilih folder lain')
@@ -234,6 +216,7 @@ def main():
         'kpt_shape: [4, 3]\nflip_idx: [1, 0, 3, 2]\n')
 
     camera = load_camera(Path(get_package_share_directory('drone_racing')) / 'config/camera.yaml')
+    lens = Lens(camera)
     optical = np.array([[0.0, 0, 1], [-1, 0, 0], [0, -1, 0]])
     rng = np.random.default_rng(args.seed)
     rclpy.init()
@@ -243,12 +226,12 @@ def main():
                                '/world/capture/control@ros_gz_interfaces/srv/ControlWorld'],
                               start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     node = Capture()
-    world_file = Path('/tmp/capture_world.sdf')
+    world_file = args.output / 'world.sdf'
     try:
         for split, wanted in (('train', args.train), ('val', args.val)):
             done = 0
             while done < wanted:
-                gates, sdf = random_arena(rng, arena) if arena else random_world(rng)
+                gates, sdf = random_world(rng, arena)
                 world_file.write_text(sdf)
                 gazebo = subprocess.Popen(['gz', 'sim', '-s', '-v1', str(world_file)], start_new_session=True)
                 try:
@@ -261,20 +244,22 @@ def main():
                         if ready:
                             break
                     # Beberapa render pertama lambat; buang hasilnya
-                    ready = ready and any(node.shoot(*view(gates, rng)) is not None for _ in range(10))
+                    ready = ready and any(node.shoot(*random_view(gates, rng)) is not None for _ in range(10))
                     failures = 0
                     for _ in range(min(args.per_world, wanted - done)):
-                        pos, rpy = view(gates, rng)
+                        pos, rpy = random_view(gates, rng)
                         frame = node.shoot(pos, rpy) if ready else None
                         if frame is None:
                             failures += 1
                             if failures > 3:
                                 break
                             continue
+                        frame = lens.view(frame, rng.normal(0, 2.5, 3), EXPOSURE)
+                        frame = add_noise(frame, rng.uniform(0, 1.5))
                         name = f'{split}_{done:05d}'
                         cv2.imwrite(str(args.output / f'images/{split}/{name}.jpg'), frame,
                                     [cv2.IMWRITE_JPEG_QUALITY, 93])
-                        lines = label_lines(gates, camera, pos, rpy_matrix(rpy) @ optical, *frame_size)
+                        lines = label_lines(gates, camera, pos, rpy_matrix(rpy) @ optical)
                         (args.output / f'labels/{split}/{name}.txt').write_text('\n'.join(lines))
                         done += 1
                 finally:

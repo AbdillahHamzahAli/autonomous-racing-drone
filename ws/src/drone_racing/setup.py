@@ -24,6 +24,7 @@ setup(
         'known_gates = drone_racing.known_gates:main',
         'referee = drone_racing.referee:main',
         'gate_detector = drone_racing.gate_detector:main',
+        'camera_sim = drone_racing.camera_sim:main',
         'gate_mapper = drone_racing.gate_mapper:main',
         'vio_bridge = drone_racing.vio_bridge:main',
         'make_world = drone_racing.make_world:main',

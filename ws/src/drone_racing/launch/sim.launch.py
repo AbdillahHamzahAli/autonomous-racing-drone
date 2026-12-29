@@ -52,6 +52,9 @@ NAV_MODES = {
 }
 
 
+REALISM = ('none', 'camera')   # camera = blur gerak, derau, dan keterlambatan gambar
+
+
 def vio_nodes(config):
     sim_time = {'use_sim_time': True}
     return [
@@ -67,6 +70,9 @@ def setup(context):
     nav = LaunchConfiguration('nav').perform(context)
     if nav not in NAV_MODES:
         raise ValueError(f'nav:={nav} tidak dikenal, pilihannya: {", ".join(NAV_MODES)}')
+    realism = LaunchConfiguration('realism').perform(context)
+    if realism not in REALISM:
+        raise ValueError(f'realism:={realism} tidak dikenal, pilihannya: {", ".join(REALISM)}')
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1')
     config = Path(get_package_share_directory('drone_racing')) / 'config'
     track_file = config / f'track_{track}.yaml'
@@ -95,17 +101,20 @@ def setup(context):
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='gz_bridge', output='log',
              arguments=[
                  '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
-                 '/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
+                 '/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
                  '/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
              ]),
+        Node(package='drone_racing', executable='camera_sim', output='screen', parameters=[{
+            'camera': str(config / 'camera.yaml'), 'effects': realism == 'camera'}]),
         *(vio_nodes(config) if nav != 'gps' else []),
     ]
 
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('track', default_value='oval', description='config/track_<nama>.yaml'),
+        DeclareLaunchArgument('track', default_value='a2rl', description='config/track_<nama>.yaml'),
         DeclareLaunchArgument('nav', default_value='gps', description=' | '.join(NAV_MODES)),
+        DeclareLaunchArgument('realism', default_value='none', description=' | '.join(REALISM)),
         DeclareLaunchArgument('headless', default_value='false', description='true = tanpa jendela Gazebo'),
         OpaqueFunction(function=setup),
     ])

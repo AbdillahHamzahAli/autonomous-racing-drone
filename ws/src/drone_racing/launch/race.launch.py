@@ -50,7 +50,7 @@ def setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('track', default_value='oval'),
+        DeclareLaunchArgument('track', default_value='a2rl'),
         DeclareLaunchArgument('vision', default_value='true', description='false = posisi gate dari file'),
         DeclareLaunchArgument('speed', default_value='5.0', description='m/s'),
         DeclareLaunchArgument('max_accel', default_value='6.0', description='m/s^2'),

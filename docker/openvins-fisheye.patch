@@ -1,0 +1,39 @@
+diff --git a/ov_core/src/track/TrackKLT.cpp b/ov_core/src/track/TrackKLT.cpp
+index d2fe388..39496d0 100644
+--- a/ov_core/src/track/TrackKLT.cpp
++++ b/ov_core/src/track/TrackKLT.cpp
+@@ -859,8 +859,15 @@ void TrackKLT::perform_matching(const std::vector<cv::Mat> &img0pyr, const std::
+ 
+   // Normalize these points, so we can then do ransac
+   // We don't want to do ransac on distorted image uvs since the mapping is nonlinear
++  // Points that were lost or left the image can lie beyond 90 degrees of a fisheye lens, where undistortion explodes
++  // (1e16) and findFundamentalMat throws. They are masked out below anyway.
++  cv::Rect2f image(0, 0, (float)img1pyr.at(0).cols, (float)img1pyr.at(0).rows);
++  std::vector<size_t> tracked;
+   std::vector<cv::Point2f> pts0_n, pts1_n;
+   for (size_t i = 0; i < pts0.size(); i++) {
++    if (!mask_klt.at(i) || !image.contains(pts0.at(i)) || !image.contains(pts1.at(i)))
++      continue;
++    tracked.push_back(i);
+     pts0_n.push_back(camera_calib.at(id0)->undistort_cv(pts0.at(i)));
+     pts1_n.push_back(camera_calib.at(id1)->undistort_cv(pts1.at(i)));
+   }
+@@ -870,13 +877,13 @@ void TrackKLT::perform_matching(const std::vector<cv::Mat> &img0pyr, const std::
+   double max_focallength_img0 = std::max(camera_calib.at(id0)->get_K()(0, 0), camera_calib.at(id0)->get_K()(1, 1));
+   double max_focallength_img1 = std::max(camera_calib.at(id1)->get_K()(0, 0), camera_calib.at(id1)->get_K()(1, 1));
+   double max_focallength = std::max(max_focallength_img0, max_focallength_img1);
+-  cv::findFundamentalMat(pts0_n, pts1_n, cv::FM_RANSAC, 2.0 / max_focallength, 0.999, mask_rsc);
++  if (tracked.size() >= 10)
++    cv::findFundamentalMat(pts0_n, pts1_n, cv::FM_RANSAC, 2.0 / max_focallength, 0.999, mask_rsc);
+ 
+   // Loop through and record only ones that are valid
+-  for (size_t i = 0; i < mask_klt.size(); i++) {
+-    auto mask = (uchar)((i < mask_klt.size() && mask_klt[i] && i < mask_rsc.size() && mask_rsc[i]) ? 1 : 0);
+-    mask_out.push_back(mask);
+-  }
++  mask_out.assign(pts0.size(), (uchar)0);
++  for (size_t i = 0; i < mask_rsc.size(); i++)
++    mask_out.at(tracked.at(i)) = mask_rsc[i];
+ 
+   // Copy back the updated positions
+   for (size_t i = 0; i < pts0.size(); i++) {

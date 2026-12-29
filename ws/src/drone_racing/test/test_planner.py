@@ -7,15 +7,16 @@ import pytest
 from drone_racing.planner import min_jerk, plan_through_gates
 from drone_racing.track import Gate, load_track
 
-TRACK = load_track(Path(__file__).parents[1] / 'config' / 'track_oval.yaml')
+TRACK = load_track(Path(__file__).parents[1] / 'config' / 'track_a2rl.yaml')
 
 
 def crossing(traj, gate):
     """Titik lintasan yang paling dekat dengan pusat gate."""
-    ts = np.linspace(0, traj.duration, 4000)
-    pts = np.array([traj.sample(t)[0] for t in ts])
-    i = np.argmin(np.linalg.norm(pts - gate.center, axis=1))
-    return traj.sample(ts[i])
+    ts = np.linspace(0, traj.duration, 1000)
+    for step in (0.1, 0.001):
+        nearest = min(ts, key=lambda t: np.linalg.norm(traj.sample(t)[0] - gate.center))
+        ts = np.clip(np.arange(nearest - 20 * step, nearest + 20 * step, step / 10), 0, traj.duration)
+    return traj.sample(min(ts, key=lambda t: np.linalg.norm(traj.sample(t)[0] - gate.center)))
 
 
 def test_passes_every_gate_perpendicular():
@@ -60,12 +61,9 @@ def test_single_segment_matches_boundaries():
     assert math.isclose(traj.sample(1.0)[0][0], 0.5)
 
 
-SPLITS = load_track(Path(__file__).parents[1] / 'config' / 'track_splits.yaml')
-
-
 @pytest.mark.parametrize('v_max, a_max', [(5.0, 6.0), (8.0, 8.0), (11.0, 11.0)])
 def test_split_s_turns_back_behind_the_stack(v_max, a_max):
-    before, top, bottom, after = SPLITS.gates[1:5]
+    before, top, bottom, after = TRACK.gates[3:7]
     traj = plan_through_gates(before.center, 3 * before.normal, np.zeros(3), [top, bottom, after], v_max, a_max)
     assert traj.max_acceleration() <= a_max
     start, end = traj.times[1], traj.times[2]

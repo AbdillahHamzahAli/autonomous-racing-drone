@@ -24,6 +24,7 @@ def test_openvins_camera_matches_camera_config():
     assert np.allclose(T[:3, :3], camera.body_from_optical, atol=1e-5) and np.allclose(T[:3, 3], camera.offset)
     assert np.allclose(cam0['intrinsics'], [camera.focal, camera.focal, 320, 240], atol=1e-3)
     assert cam0['resolution'] == [camera.width, camera.height]
+    assert cam0['distortion_model'] == 'equidistant' and not any(cam0['distortion_coeffs'])
 
 
 def test_openvins_does_not_skip_camera_frames():
