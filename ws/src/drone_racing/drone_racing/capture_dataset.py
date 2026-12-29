@@ -1,4 +1,4 @@
-"""Membuat dataset YOLO-pose dari Gazebo. Label dihitung dari posisi gate, tanpa pelabelan manual.
+"""Membuat dataset gate dari Gazebo: sudut untuk YOLO-pose dan topeng bingkai untuk U-Net, dihitung dari posisi gate.
 
 Tiap world adalah aula sim/worlds/arena.sdf dengan gate di tempat acak (sebagian bertumpuk), bukan susunan lintasan
 a2rl, dan pencahayaan acak. World untuk `val` tidak pernah dipakai di `train`. Gambar diberi blur dan derau acak seperti
@@ -24,7 +24,7 @@ from ros_gz_interfaces.msg import Entity
 from ros_gz_interfaces.srv import ControlWorld, SetEntityPose
 from sensor_msgs.msg import Image
 
-from .camera_sim import EXPOSURE, Lens, add_noise
+from .camera_sim import EXPOSURE, Lens, add_noise, sensor_sdf
 from .gate_pose import load_camera
 from .make_world import renamed_world
 from .track import Gate
@@ -35,7 +35,7 @@ AREA_LOW, AREA_HIGH = np.array([-7.0, -20.0]), np.array([86.0, 4.0])   # daerah 
 STEP = 0.004   # langkah fisika world, detik
 
 
-def random_world(rng, sdf):
+def random_world(rng, sdf, camera):
     """Aula arena.sdf dengan gate di tempat acak. Gate atas tergantung tepat di atas gate bawah."""
     gates, body = [], ''
     while len(gates) < 14:
@@ -50,7 +50,8 @@ def random_world(rng, sdf):
             body += f'<include><name>gate_{len(gates)}</name><uri>model://{model}</uri>' \
                     f'<pose>{" ".join(f"{v:.4f}" for v in position)} 0 0 {yaw:.5f}</pose></include>'
             gates.append(Gate(position, yaw))
-    body += '<include><uri>model://capture_camera</uri><name>capture_camera</name><pose>0 0 2 0 0 0</pose></include>'
+    body += '<model name="capture_camera"><static>true</static><pose>0 0 2 0 0 0</pose><link name="camera_link">' \
+            f'{sensor_sdf(camera, "/capture/image", 50)}</link></model>'
     sdf = re.sub(r'<include>(?:(?!</include>).)*model://arena_gate.*?</include>', '', sdf, flags=re.DOTALL)
     ambient, lamp = rng.uniform(0.5, 1.0), rng.uniform(0.8, 2.0)   # Gazebo menolak ambient di atas 1
     sdf = re.sub(r'<ambient>.*?</ambient>', f'<ambient>{ambient:.2f} {ambient:.2f} {ambient:.2f} 1</ambient>', sdf)
@@ -65,8 +66,10 @@ def inside_frame(pos, gate, margin=0.1):
     return abs(offset @ gate.normal) < DEPTH / 2 + margin and INNER / 2 - margin < reach < INNER / 2 + BAR + margin
 
 
-def random_view(gates, rng):
-    """Posisi dan rotasi FLU kamera di dalam aula: kira-kira menghadap salah satu gate, seperti saat balapan."""
+def random_view(gates, rng, spread=1.0):
+    """Posisi dan rotasi FLU kamera di dalam aula: kira-kira menghadap salah satu gate, seperti saat balapan.
+
+    spread memperlebar simpangan arah, untuk lensa lebar dan drone yang miring tajam."""
     while True:
         gate = gates[rng.integers(len(gates))]
         side = rng.choice([-1, 1])
@@ -75,9 +78,9 @@ def random_view(gates, rng):
         pos = gate.center - dist * np.array([math.cos(angle), math.sin(angle), 0])
         pos[2] = np.clip(gate.center[2] + rng.normal(0, 0.6), 0.4, 4.5)
         to_gate = gate.center - pos
-        yaw = math.atan2(to_gate[1], to_gate[0]) + rng.normal(0, 0.4)
-        pitch = -math.atan2(to_gate[2], np.linalg.norm(to_gate[:2])) + rng.normal(0, 0.3)
-        rpy = np.array([rng.normal(0, 0.35), pitch, yaw])
+        yaw = math.atan2(to_gate[1], to_gate[0]) + rng.normal(0, 0.4 * spread)
+        pitch = -math.atan2(to_gate[2], np.linalg.norm(to_gate[:2])) + rng.normal(0, 0.3 * spread)
+        rpy = np.array([rng.normal(0, 0.35 * spread), pitch, yaw])
         in_hall = (pos[:2] > AREA_LOW - 2).all() and (pos[:2] < AREA_HIGH + 2).all()
         if in_hall and not any(inside_frame(pos, g) for g in gates):
             return pos, rpy
@@ -140,6 +143,26 @@ def label_lines(gates, camera, cam_pos, cam_rot):
     return lines
 
 
+def gate_mask(gates, directions, cam_pos, cam_rot):
+    """Piksel mana yang melihat bingkai gate: sinar tiap piksel mengenai balok luar dan tidak lolos lewat lubangnya."""
+    mask = np.zeros(directions.shape[:2], bool)
+    rays = directions @ cam_rot.T.astype(np.float32)
+    for gate in gates:
+        axes = np.stack([gate.normal, gate.right, [0, 0, 1]])
+        start = (axes @ (cam_pos - gate.center)).astype(np.float32)
+        slope = rays @ axes.T.astype(np.float32)
+        slope = np.where(np.abs(slope) < 1e-6, np.float32(1e-6), slope)
+        half = np.array([DEPTH / 2, INNER / 2 + BAR, INNER / 2 + BAR], np.float32)
+        near, far = (-half - start) / slope, (half - start) / slope
+        near, far = np.minimum(near, far), np.maximum(near, far)
+        enter, leave = near.max(-1), far.min(-1)
+        hole = np.ones_like(mask)
+        for t in (near[..., 0], far[..., 0]):
+            hole &= np.abs(start[1:] + t[..., None] * slope[..., 1:]).max(-1) < INNER / 2
+        mask |= (leave > np.maximum(enter, 0)) & ~hole
+    return mask
+
+
 class Capture(Node):
     def __init__(self):
         super().__init__('capture_dataset')
@@ -198,6 +221,7 @@ def main():
     project = Path(os.environ.get('PROJECT_DIR', '/project'))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=project / 'data/gates_arena')
+    parser.add_argument('--camera', default='camera.yaml', help='berkas di config/, mis. camera_wide.yaml')
     parser.add_argument('--train', type=int, default=1600)
     parser.add_argument('--val', type=int, default=240)
     parser.add_argument('--per-world', type=int, default=40)
@@ -209,14 +233,16 @@ def main():
             parser.error(f'{args.output} sudah ada dan bukan dataset; pilih folder lain')
         shutil.rmtree(args.output)
     for split in ('train', 'val'):
-        for kind in ('images', 'labels'):
+        for kind in ('images', 'labels', 'masks'):
             (args.output / kind / split).mkdir(parents=True)
     (args.output / 'data.yaml').write_text(
         f'path: {args.output}\ntrain: images/train\nval: images/val\nnames: {{0: gate}}\n'
         'kpt_shape: [4, 3]\nflip_idx: [1, 0, 3, 2]\n')
 
-    camera = load_camera(Path(get_package_share_directory('drone_racing')) / 'config/camera.yaml')
+    camera = load_camera(Path(get_package_share_directory('drone_racing')) / 'config' / args.camera)
     lens = Lens(camera)
+    directions = lens.directions.astype(np.float32)
+    spread, shake = (2.0, 5.0) if camera.wide else (1.0, 2.5)
     optical = np.array([[0.0, 0, 1], [-1, 0, 0], [0, -1, 0]])
     rng = np.random.default_rng(args.seed)
     rclpy.init()
@@ -231,7 +257,7 @@ def main():
         for split, wanted in (('train', args.train), ('val', args.val)):
             done = 0
             while done < wanted:
-                gates, sdf = random_world(rng, arena)
+                gates, sdf = random_world(rng, arena, camera)
                 world_file.write_text(sdf)
                 gazebo = subprocess.Popen(['gz', 'sim', '-s', '-v1', str(world_file)], start_new_session=True)
                 try:
@@ -244,22 +270,25 @@ def main():
                         if ready:
                             break
                     # Beberapa render pertama lambat; buang hasilnya
-                    ready = ready and any(node.shoot(*random_view(gates, rng)) is not None for _ in range(10))
+                    ready = ready and any(node.shoot(*random_view(gates, rng, spread)) is not None for _ in range(10))
                     failures = 0
                     for _ in range(min(args.per_world, wanted - done)):
-                        pos, rpy = random_view(gates, rng)
+                        pos, rpy = random_view(gates, rng, spread)
                         frame = node.shoot(pos, rpy) if ready else None
                         if frame is None:
                             failures += 1
                             if failures > 3:
                                 break
                             continue
-                        frame = lens.view(frame, rng.normal(0, 2.5, 3), EXPOSURE)
+                        frame = lens.view(frame, rng.normal(0, shake, 3), EXPOSURE)
                         frame = add_noise(frame, rng.uniform(0, 1.5))
                         name = f'{split}_{done:05d}'
                         cv2.imwrite(str(args.output / f'images/{split}/{name}.jpg'), frame,
                                     [cv2.IMWRITE_JPEG_QUALITY, 93])
-                        lines = label_lines(gates, camera, pos, rpy_matrix(rpy) @ optical)
+                        cam_rot = rpy_matrix(rpy) @ optical
+                        cv2.imwrite(str(args.output / f'masks/{split}/{name}.png'),
+                                    gate_mask(gates, directions, pos, cam_rot) * np.uint8(255))
+                        lines = label_lines(gates, camera, pos, cam_rot)
                         (args.output / f'labels/{split}/{name}.txt').write_text('\n'.join(lines))
                         done += 1
                 finally:

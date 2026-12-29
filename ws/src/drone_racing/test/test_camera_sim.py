@@ -1,19 +1,18 @@
-import math
 from pathlib import Path
 from types import SimpleNamespace
-import xml.etree.ElementTree as ET
 
 import cv2
 import numpy as np
 import pytest
 
 from drone_racing.camera_sim import EXPOSURE, Lens, add_noise, rotation_rate, source_view
-from drone_racing.capture_dataset import Capture
+from drone_racing.capture_dataset import Capture, gate_mask
 from drone_racing.gate_pose import load_camera
 from drone_racing.geometry import yaw_matrix
+from drone_racing.track import Gate
 
-PROJECT = Path(__file__).resolve().parents[4]
-CAMERA = load_camera(Path(__file__).parents[1] / 'config' / 'camera.yaml')
+CONFIG = Path(__file__).parents[1] / 'config'
+CAMERA, WIDE = load_camera(CONFIG / 'camera.yaml'), load_camera(CONFIG / 'camera_wide.yaml')
 LENS = Lens(CAMERA)
 
 
@@ -67,11 +66,32 @@ def test_rotation_rate():
     assert np.allclose(rotation_rate(yaw_matrix(0.3), yaw_matrix(0.33), 0.01), [0, 0, 3.0], atol=1e-2)
 
 
-def test_dataset_camera_matches_lens():
-    camera = ET.parse(PROJECT / 'sim/models/capture_camera/model.sdf').getroot().find('.//camera')
-    width, height, focal = source_view(CAMERA)
-    assert (int(camera.findtext('image/width')), int(camera.findtext('image/height'))) == (width, height)
-    assert float(camera.findtext('horizontal_fov')) == pytest.approx(2 * math.atan(width / 2 / focal), abs=1e-4)
+def test_wide_lens_sees_behind_the_image_plane():
+    """Pojok gambar 155 derajat melihat lebih dari 90 derajat dari sumbu kamera."""
+    pixels = np.array([[1.0, 2], [320, 240], [639, 479], [100, 470]])
+    directions = WIDE.directions(pixels)
+    assert WIDE.wide and not CAMERA.wide and directions[0, 2] < 0
+    assert np.allclose(WIDE.pixels(directions * 7), pixels)
+
+
+def test_wide_blur_follows_rotation():
+    dot = np.zeros((WIDE.height, WIDE.width, 3), np.uint8)
+    cv2.circle(dot, (320, 240), 4, (255, 255, 255), -1)
+    blurred = Lens(WIDE).view(dot, (0, 12.0, 0), EXPOSURE)      # menoleh: 0.06 rad = 14 piksel mendatar
+    rows, columns = np.nonzero(blurred[..., 0] > 10)
+    assert np.ptp(columns) >= 18 and np.ptp(rows) <= 9
+
+
+@pytest.mark.parametrize('camera', [CAMERA, WIDE])
+def test_mask_covers_the_frame_but_not_the_opening(camera):
+    gate = Gate([3.0, 0.4, 0.2], 0.3)
+    rotation = np.array([[0.0, 0, 1], [-1, 0, 0], [0, -1, 0]])
+    lens = Lens(camera)
+    mask = gate_mask([gate], lens.directions.astype(np.float32), np.zeros(3), rotation)
+
+    def at(size):
+        return [bool(mask[int(v), int(u)]) for u, v in camera.project(gate.corners(size), np.zeros(3), rotation)]
+    assert at(1.35) == [False] * 4 and at(2.1) == [True] * 4 and at(3.0) == [False] * 4
 
 
 @pytest.mark.parametrize('stamp, expected', [(2.06, False), (0.10, False), (0.14, True)])

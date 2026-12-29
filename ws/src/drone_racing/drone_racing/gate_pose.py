@@ -12,6 +12,8 @@ import yaml
 from .geometry import wrap
 from .track import Gate
 
+MAX_ANGLE = math.radians(110)     # dari sumbu kamera; lebih dari ini dianggap di belakang kamera
+
 
 @dataclass(frozen=True)
 class Camera:
@@ -36,18 +38,31 @@ class Camera:
 
     def project(self, points, cam_pos, cam_rot):
         """Titik dunia -> piksel. Titik di belakang kamera menjadi NaN."""
-        p = (np.asarray(points) - cam_pos) @ cam_rot
-        z = np.where(p[:, 2] > 0.05, p[:, 2], np.nan)
-        side = np.maximum(np.hypot(p[:, 0], p[:, 1]), 1e-9)
-        scale = self.focal * np.arctan2(side, z) / side
-        return p[:, :2] * scale[:, None] + [self.width / 2, self.height / 2]
+        return self.pixels((np.asarray(points) - cam_pos) @ cam_rot)
 
-    def rays(self, pixels):
-        """Piksel -> arah (x, y, 1) di frame optik. Kebalikan project."""
+    def pixels(self, directions):
+        """Arah di frame optik (panjang bebas) -> piksel."""
+        side = np.maximum(np.hypot(directions[..., 0], directions[..., 1]), 1e-9)
+        angle = np.arctan2(side, directions[..., 2])
+        scale = self.focal * np.where(angle < MAX_ANGLE, angle, np.nan) / side
+        return directions[..., :2] * scale[..., None] + [self.width / 2, self.height / 2]
+
+    def directions(self, pixels):
+        """Piksel -> arah sepanjang 1 di frame optik. Kebalikan pixels."""
         offset = np.asarray(pixels, float) - [self.width / 2, self.height / 2]
         radius = np.maximum(np.linalg.norm(offset, axis=-1, keepdims=True), 1e-9)
-        xy = offset * np.tan(radius / self.focal) / radius
-        return np.concatenate([xy, np.ones_like(radius)], axis=-1)
+        angle = radius / self.focal
+        return np.concatenate([offset * np.sin(angle) / radius, np.cos(angle)], axis=-1)
+
+    def rays(self, pixels):
+        """Piksel -> arah (x, y, 1). Hanya untuk arah kurang dari 90 derajat dari sumbu kamera."""
+        directions = self.directions(pixels)
+        return directions / directions[..., 2:]
+
+    @property
+    def wide(self):
+        """Pojok gambar terlalu miring untuk dirender kamera lubang jarum."""
+        return math.hypot(self.width, self.height) / 2 / self.focal > math.radians(80)
 
     def inside(self, pixels, margin=0.0):
         with np.errstate(invalid='ignore'):
