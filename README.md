@@ -137,8 +137,8 @@ The drone asks for extra acceleration to make up for air drag and for the dampin
 [Technical Notes](#technical-notes)). Without this, measured with an earlier and lower air drag, the median clearance fell
 from 0.42 m to 0.21 m at 11 m/s, and the drone went up to 0.47 m wide in the sharp turn before the last gate.
 
-The [neural controller](#neural-controller) flies the same lap in 6.9 s and reaches 32 m/s. It is not comparable with the
-table, because it still gets its position from the simulator instead of the camera.
+The [neural controller](#neural-controller) flies the same lap in 6.9 s and reaches 32 m/s, also with only a camera and the
+IMU. It has an easier task than the racer in the table: it knows the exact position of every gate and uses a wider camera.
 
 On 240 images of random gate layouts that were not used for training, the detector reaches a corner mAP50 of 0.977. With
 the confidence limit used in flight it finds 575 of the 696 gates that have all four corners in view, with a median corner
@@ -260,8 +260,8 @@ shutter are not simulated.
 ### Neural Controller
 
 ```sh
-./dronectl sim                                      # terminal 1
-./dronectl race pilot:=models/pilot_fast.pt         # terminal 2
+./dronectl sim camera:=wide realism:=camera                             # terminal 1
+./dronectl race pilot:=models/pilot_fast.pt position:=camera            # terminal 2
 ```
 
 A small neural network (three layers of 64 neurons) commands the four motors directly, 125 times per second, instead of
@@ -269,7 +269,28 @@ following a planned path. It follows the controller of [MonoRace](https://arxiv.
 takeoff and the landing. After the last gate `models/pilot_slow.pt` takes over and slows the drone down, because PX4
 cannot stop it from racing speed inside the hall.
 
-**It does not use the camera yet.** The network gets the true position from the simulator.
+With `position:=camera` the drone finds its own position with only the camera and the IMU, as in MonoRace:
+
+1. `corner_finder.py` cuts out the part of the image where the next two gates should be. GateNet, a small U-Net, marks the
+   pixels that belong to a gate frame. The corners are the points where the straight edges of that mask cross.
+2. `estimator.py`, a Kalman filter, combines the corners with the IMU. Each image corrects the position at the moment it was
+   taken, and the IMU data since then brings the result up to the present.
+
+The camera is a second one (`camera_wide.yaml`): 155° × 116°, tilted up 50°, about 80 images per second. The drone knows
+its start position and the exact position of every gate. PX4 still uses GPS, but only for the takeoff and the landing.
+
+Races with the [realistic camera](#realistic-camera) (30 December 2026):
+
+| Races with `pilot_fast.pt` | Gates passed | First to last gate (s) | Top speed | Smallest clearance |
+|---|---|---|---|---|
+| 6 of one lap | 66/66 | 6.9 | 32 m/s | 0.31 m |
+| 1 of two laps | 22/22 | 14.4 | 32 m/s | 0.32 m |
+| 2 of one lap, images 45 ms late instead of 30 ms | 22/22 | 6.9 | 32 m/s | 0.31 m |
+
+During three of these races the position was at most 0.13 m off. The simulation runs slower than real time with this camera,
+at about 60% of normal speed, so the image processing has more time than it would have on a real drone.
+
+With the default, `position:=simulator`, the network gets the true position, which tests the controller alone:
 
 | Weights | Laps | Races | Gates passed | First to last gate (s) | Top speed | Smallest clearance |
 |---|---|---|---|---|---|---|
@@ -360,6 +381,26 @@ nothing is labeled by hand. Each world is the indoor hall with the purple gates,
 `--base gate_pose.pt` continues from the current model. Without it, training starts from the general YOLO model and needs
 more epochs. `--data` selects another dataset, and `--name` the folder in `runs/` for the training log.
 
+GateNet learns from photos of the wide camera. `scripts/compare_vision.py` compares it with YOLO on 320 photos that were
+not used for training. YOLO was trained on the same photos.
+
+```sh
+./dronectl dataset --camera camera_wide.yaml --output /project/data/gates_wide --train 2080 --val 320
+./dronectl gatenet    # about 14 minutes → runs/gatenet/gatenet.pt, copy it to models/ to fly with it
+./dronectl train --data /project/data/gates_wide/data.yaml --base gate_pose.pt --epochs 20 --name gate_pose_wide \
+    --output gate_pose_wide.pt    # YOLO, only for the comparison
+./dronectl /opt/yolo/bin/python /project/scripts/compare_vision.py
+```
+
+| | GateNet | YOLO |
+|---|---|---|
+| Corners of the opening found within 3 pixels | 1,446 of 2,105 | 1,324 of 2,105 |
+| Outer corners found | 1,017 | not trained for these |
+| Median error of the found corners | 0.55 pixels | 1.47 pixels |
+
+YOLO finds more gates beyond 10 m. GateNet is given a position that is wrong by about 0.2 m per axis, as in flight; YOLO does
+not need one.
+
 ### Project Structure
 
 | Path | Contents |
@@ -373,6 +414,8 @@ more epochs. `--data` selects another dataset, and `--name` the folder in `runs/
 | `training/train.py` | YOLO training |
 | `training/train_pilot.py` | training of the neural controller |
 | `models/gate_pose.pt` | trained detector |
+| `training/train_gatenet.py` | training of GateNet |
+| `models/gatenet.pt` | trained GateNet |
 | `models/pilot_fast.pt`, `models/pilot_slow.pt` | trained neural controllers |
 
 ### Technical Notes
@@ -388,7 +431,8 @@ more epochs. `--data` selects another dataset, and `--name` the folder in `runs/
   measures no motion (`zupt_chi2_multipler`). In a large hall a vertical takeoff moves the image very little, so the image
   limit is 0.05 pixels. At 0.5 the height was 3.4 m off within 4 s. Camera noise alone moves the image more than that, so
   the IMU check is what lets the drone take off with `realism:=camera`.
-- Gazebo renders a normal wide image. The `camera_sim` node bends it into the fisheye image and adds the camera effects.
+- A normal camera cannot see 90° from its axis, so for `camera:=wide` Gazebo renders the fisheye image itself.
+- With the default camera, Gazebo renders a normal wide image. The `camera_sim` node bends it into the fisheye image and adds the camera effects.
 - The air drag uses the values that the MonoRace paper measured on a real racing drone, 0.36 m/s² per m/s from the
   propellers plus a part from the body that grows with the square of the speed. PX4 does not know about it, and its
   velocity controller takes away 20% of every acceleration (`MPC_XY_VEL_D_ACC`). PX4 corrects both only after the drone has left its path, and the
@@ -421,10 +465,10 @@ more epochs. `--data` selects another dataset, and `--name` the folder in `runs/
 - [x] Gate detection with YOLO-pose and an automatically labeled dataset
 - [x] Camera-only racing over several laps
 - [ ] Obstacles between gates, avoided with a depth camera (the path between gates is currently assumed to be clear)
-- [x] Neural controller that commands the motors directly, with the position from the simulator
-- [ ] Wider camera and a gate detector like the one in MonoRace
-- [ ] Position from the gate corners and the IMU, corrected for the camera delay
-- [ ] Neural controller with only the camera and the IMU
+- [x] Neural controller that commands the motors directly
+- [x] Position from the gate corners and the IMU, corrected for the camera delay
+- [ ] Takeoff and landing without GPS for the neural controller
+- [ ] Flying fast with gate positions that are slightly wrong
 - [x] Flight without GPS
 
 See the [open issues](https://github.com/AbdillahHamzahAli/autonomus-drone/issues) for proposed features and known issues.

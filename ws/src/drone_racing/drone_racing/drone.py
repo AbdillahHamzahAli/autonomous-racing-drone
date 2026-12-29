@@ -181,6 +181,11 @@ def _sensors():
         + sensor('navsat_sensor', 'navsat', 30))
 
 
+def camera_rate(camera):
+    """Gambar per detik: 90 untuk kamera lebar seperti di paper MonoRace."""
+    return 90 if Camera.from_params(**camera).wide else 30
+
+
 def _camera(camera):
     x, y, z = camera['position']
     housing = Part('housing', (0.019, 0.019, 0.019), (0, 0, 0), CAMERA_MASS)
@@ -188,7 +193,7 @@ def _camera(camera):
     <link name="camera_link">
       <pose relative_to="base_link">{x} {y} {z} 0 {-camera['pitch_up']} 0</pose>
       {_inertial(CAMERA_MASS, housing.pos, housing.inertia())}
-      {sensor_sdf(Camera.from_params(**camera), '/camera/image_raw', 30)}
+      {sensor_sdf(Camera.from_params(**camera), '/camera/image_raw', camera_rate(camera))}
     </link>
     <joint name="camera_joint" type="fixed"><parent>base_link</parent><child>camera_link</child></joint>'''
 

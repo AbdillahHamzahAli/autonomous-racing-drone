@@ -4,7 +4,7 @@
 # TRIAL_BAG=poses|full merekam rosbag ke $out/bag (full = termasuk gambar kamera, sekitar 28 MB/detik).
 set -uo pipefail
 sim_args=()   # argumen yang juga dibutuhkan simulasi
-for arg in "$@"; do [[ $arg == track:=* || $arg == nav:=* || $arg == realism:=* ]] && sim_args+=("$arg"); done
+for arg in "$@"; do [[ $arg == track:=* || $arg == nav:=* || $arg == realism:=* || $arg == camera:=* ]] && sim_args+=("$arg"); done
 set -m   # tiap proses latar punya grup sendiri dan tetap menerima SIGINT
 out="${TRIAL_DIR:-/project/runs/trial}"
 limit="${TRIAL_TIMEOUT:-90}"

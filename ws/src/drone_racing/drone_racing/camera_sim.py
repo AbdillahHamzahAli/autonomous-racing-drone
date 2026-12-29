@@ -9,6 +9,7 @@ gambar fisheye langsung, dan node ini hanya menambah blur, derau, dan keterlamba
 """
 from array import array
 from collections import deque
+from functools import lru_cache
 import math
 
 import cv2
@@ -104,11 +105,20 @@ class Lens:
         return cv2.convertScaleAbs(total, alpha=1 / samples)
 
 
+@lru_cache(1)
+def noise_sheet(height, width):
+    return cv2.randn(np.empty((height, width, 3), np.float32), 0, 1)
+
+
 def add_noise(image, strength=1.0):
     """Derau sensor: bagian terang lebih berderau daripada bagian gelap."""
     levels = np.arange(256, dtype=np.float32)
     sigma = cv2.LUT(image, strength * np.sqrt(READ_NOISE ** 2 + SHOT_NOISE * levels))
-    noise = cv2.randn(np.empty(image.shape, np.float32), 0, 1)
+    # Potongan acak dari selembar derau yang dibuat sekali: membuat derau baru terlalu lambat untuk 90 gambar per detik
+    height, width = image.shape[:2]
+    sheet = noise_sheet(height + 256, width + 256)
+    y, x = np.random.randint(0, 256, 2)
+    noise = sheet[y:y + height, x:x + width].copy()
     return cv2.add(image, cv2.multiply(noise, sigma), dtype=cv2.CV_8U)
 
 
