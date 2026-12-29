@@ -106,6 +106,18 @@ def rotor_target(frame, action):
     return drone.IDLE_SPEED + (frame.top_speed - drone.IDLE_SPEED) * (action.clamp(-1, 1) + 1) / 2
 
 
+def spin(rotor, target, lag, dt=STEP):
+    """Putaran motor sesudah `dt`, mengejar putaran yang diminta."""
+    return target + (rotor - target) * torch.exp(-dt / torch.where(target > rotor, lag[:, :1], lag[:, 1:]))
+
+
+def body_rate(before, after, dt):
+    """Kecepatan sudut badan dari dua quaternion berurutan."""
+    w1, u1, w2, u2 = before[:, :1], -before[:, 1:], after[:, :1], after[:, 1:]
+    w = w1 * w2 - (u1 * u2).sum(1, keepdim=True)
+    return 2 * (w1 * u2 + w2 * u1 + torch.linalg.cross(u1, u2)) * w.sign() / dt
+
+
 def step(state, frame, target, dt=STEP):
     """Satu langkah fisika. target: putaran motor yang diminta, rad/s."""
     body_vel = unrotate(state.quat, state.vel)
@@ -118,8 +130,7 @@ def step(state, frame, target, dt=STEP):
     force[:, 2] += (frame.thrust * square).sum(1)
     drag_moment = torch.linalg.cross(frame.arms, drag).sum(1) - frame.rolling * blade.sum(1)
 
-    lag = torch.where(target > state.rotor, frame.lag[:, :1], frame.lag[:, 1:])
-    rotor = target + (state.rotor - target) * torch.exp(-dt / lag)
+    rotor = spin(state.rotor, target, frame.lag, dt)
     turning = (torch.einsum('nij,nj->ni', frame.torque, square)
                + torch.einsum('nij,nj->ni', frame.spin_up, (rotor - state.rotor) / dt)
                + torch.einsum('nij,nj->ni', frame.inverse, drag_moment)

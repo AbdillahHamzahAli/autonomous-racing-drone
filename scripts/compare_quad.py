@@ -33,7 +33,7 @@ WORLD = '''<sdf version="1.9"><world name="lab">
 
 
 def commands(steps):
-    """Dorongan bersama 0.5-3.6x berat drone, ditambah selisih kecil antar motor supaya drone berguling ke segala arah."""
+    """Dorongan bersama 0.5-3.6x berat drone, ditambah selisih kecil antar motor supaya drone berguling."""
     rng = np.random.default_rng(1)
     base = drone.HOVER_SPEED * rng.uniform(0.7, 1.9, (steps // HOLD + 1, 1))
     return np.clip(base + rng.normal(0, 60, (steps // HOLD + 1, 4)), drone.IDLE_SPEED, drone.MAX_SPEED)
@@ -58,7 +58,8 @@ def record(model, targets, steps):
                 motors.publish(Actuators(velocity=targets[k]))
                 time.sleep(0.004)       # perintah harus tiba sebelum fisika maju
                 goal = len(poses) + HOLD
-                node.request('/world/lab/control', WorldControl(pause=True, multi_step=HOLD), WorldControl, Boolean, 500)
+                node.request('/world/lab/control', WorldControl(pause=True, multi_step=HOLD), WorldControl, Boolean,
+                             500)
                 deadline = time.time() + 2
                 while len(poses) < goal and time.time() < deadline:
                     time.sleep(0.0005)
@@ -79,7 +80,7 @@ def main():
     targets = commands(steps)
     stamps, origin, quat = record(PROJECT / 'sim/models' / drone.MODEL, targets, steps)
     gaps = np.diff(stamps)
-    print(f'{len(stamps)} dari {steps} langkah terekam sampai {stamps[-1]:.3f} s, jarak waktu {gaps.min():.4f}-{gaps.max():.4f} s')
+    print(f'{len(stamps)} dari {steps} langkah terekam sampai {stamps[-1]:.3f} s')
     # Gazebo tidak melaporkan langkah pertama; sesudahnya tidak boleh ada yang hilang
     late = steps - len(stamps)
     assert late <= 1 and np.allclose(gaps, quad.STEP, atol=1e-6), 'rekaman Gazebo bolong'
@@ -89,10 +90,7 @@ def main():
     com = torch.tensor(quad.center_of_mass(camera)[1]) + torch.tensor([0, 0, drone.BASE_HEIGHT])
     pos = origin + quad.rotate(quat, com.expand(steps, 3))
     vel = torch.diff(pos, dim=0, prepend=pos[:1]) / quad.STEP
-    inverse = quat[:-1] * torch.tensor([1., -1, -1, -1])
-    w1, u1, w2, u2 = inverse[:, :1], inverse[:, 1:], quat[1:, :1], quat[1:, 1:]
-    dw, du = w1 * w2 - (u1 * u2).sum(1, keepdim=True), w1 * u2 + w2 * u1 + torch.linalg.cross(u1, u2)
-    rate = torch.cat([torch.zeros(1, 3), 2 * du * dw.sign() / quad.STEP])
+    rate = torch.cat([torch.zeros(1, 3), quad.body_rate(quat[:-1], quat[1:], quad.STEP)])
 
     frame = quad.airframe(camera, 1)
     frame = quad.Airframe(*(v.double() for v in vars(frame).values()))
@@ -100,8 +98,7 @@ def main():
     # Putaran motor tidak dilaporkan Gazebo, jadi dihitung dengan saringan yang sama sejak awal
     rotor = [torch.zeros(1, 4)]
     for k in range(steps):
-        lag = torch.where(target[k] > rotor[-1], frame.lag[:, :1], frame.lag[:, 1:])
-        rotor.append(target[k] + (rotor[-1] - target[k]) * torch.exp(-quad.STEP / lag))
+        rotor.append(quad.spin(rotor[-1], target[k:k + 1], frame.lag))
 
     window = int(WINDOW / quad.STEP)
     print('  mulai   kecepatan   putaran   selisih posisi   kecepatan    arah')
@@ -116,7 +113,8 @@ def main():
         miss = (state.pos[0] - pos[end]).norm()
         angle = 2 * torch.rad2deg(torch.arccos((state.quat[0] @ quat[end]).abs().clamp(max=1)))
         worst = max(worst, miss)
-        print(f'{start * quad.STEP:6.1f} s {vel[end].norm():6.1f} m/s {rate[start:end].norm(dim=1).max():5.0f} rad/s   {miss:6.3f} m dari {moved:4.1f}'
+        print(f'{start * quad.STEP:6.1f} s {vel[end].norm():6.1f} m/s '
+              f'{rate[start:end].norm(dim=1).max():5.0f} rad/s   {miss:6.3f} m dari {moved:4.1f}'
               f'   {(state.vel[0] - vel[end]).norm():6.3f} m/s {angle:6.2f} derajat')
     print(f'selisih posisi terbesar {worst:.3f} m')
 

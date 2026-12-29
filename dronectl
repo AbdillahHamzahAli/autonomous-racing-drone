@@ -36,6 +36,7 @@ Pemakaian: ./dronectl [perintah]
   trial [arg]           Satu lomba otomatis tanpa jendela, cetak hasilnya (argumen sama dengan race)
   dataset [arg]         Buat dataset gate dari Gazebo
   train [arg]           Latih YOLO-pose dengan dataset itu
+  pilot [arg]           Latih pengendali jaringan saraf di simulasi ringan
   view                  Lihat kamera drone + hasil deteksi
   shell                 Terminal di dalam container
   start | stop | status | rebuild
@@ -68,12 +69,13 @@ case "$cmd" in
   rebuild) "${compose[@]}" build "$@"; start ;;
   shell) start; run bash --rcfile /drone-config/bashrc -i ;;
   build) start; run colcon build --symlink-install "$@" ;;
-  test) start; run python3 -m pytest -q src/drone_racing/test "$@" ;;
+  test) start; run /opt/yolo/bin/python -m pytest -q src/drone_racing/test "$@" ;;
   sim) start; run ros2 launch drone_racing sim.launch.py "$@" ;;
   race) start; run ros2 launch drone_racing race.launch.py "$@" ;;
   trial) start; run bash /project/scripts/trial.sh "$@" ;;
   dataset) start; run ros2 run drone_racing capture_dataset "$@" ;;
   train) start; run /opt/yolo/bin/python /project/training/train.py "$@" ;;
+  pilot) start; run /opt/yolo/bin/python /project/training/train_pilot.py "$@" ;;
   view) start; run ros2 run rqt_image_view rqt_image_view /camera/detections ;;
   *) start; run "$cmd" "$@" ;;
 esac
