@@ -13,7 +13,7 @@
 <br />
 <div align="center">
   <a href="https://github.com/AbdillahHamzahAli/autonomus-drone">
-    <img src="images/logo.png" alt="Logo: a quadcopter flying through an orange gate" width="80" height="80">
+    <img src="images/logo.png" alt="Logo: a quadcopter flying through a purple gate" width="80" height="80">
   </a>
 
 <h3 align="center">Autonomus Drone</h3>
