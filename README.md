@@ -13,7 +13,7 @@
 <br />
 <div align="center">
   <a href="https://github.com/AbdillahHamzahAli/autonomus-drone">
-    <img src="images/logo.png" alt="Logo: a quadcopter flying through an orange gate" width="80" height="80">
+    <img src="images/logo.png" alt="Logo: a quadcopter flying through a purple gate" width="80" height="80">
   </a>
 
 <h3 align="center">Autonomus Drone</h3>
@@ -79,14 +79,18 @@
 <!-- ABOUT THE PROJECT -->
 ## About The Project
 
-![Left: the drone flying an outdoor track with orange gates, seen from behind. Right: its camera with the detected gate corners][demo]
+![Left: the drone racing through purple gates in an indoor hall, seen from behind. Right: its camera image with the detected gate corners][demo]
 
-_Recorded on an earlier outdoor track that has since been replaced by the indoor arena. A race at `speed:=8.0 max_accel:=8.0` without GPS (`nav:=vio`). Left: the recorded flight replayed with a camera behind the
-drone, and a map of the flown path. Right: the drone's camera with the gate corners found by YOLO._
+_One lap with the [neural controller](#neural-controller) at real speed: 6.9 s from the first gate to the last, up to 32 m/s. Left:
+the recorded flight replayed with a camera behind the drone, and a map of the flown path. Right: the drone's own camera with
+the gate corners found by GateNet._
 
-The drone is **not told exactly where the gates are**. It knows the order of the gates, their
+With the default racer, the drone is **not told exactly where the gates are**. It knows the order of the gates, their
 [rough positions](#indoor-arena), and how large the opening is (1.5 m). It takes off, finds the gates with its camera,
 measures where they really are while flying, and plans a smooth path through each one.
+
+The [neural controller](#neural-controller) in the video is faster and commands the motors directly. It does know the exact
+position of every gate.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -97,6 +101,8 @@ measures where they really are while flying, and plans a smooth path through eac
 ![Data flow: Gazebo sends camera images to gate_detector, gate_mapper builds the gate map, racer sends setpoints to PX4, and PX4 drives the motors in Gazebo. With nav:=vio, OpenVINS estimates the drone pose from images and IMU and sends it to PX4. The referee scores the race from the true pose.][how-it-works]
 
 _Editable source: [`images/how-it-works.excalidraw`](images/how-it-works.excalidraw), open it at [excalidraw.com](https://excalidraw.com)._
+
+This is the default racer. The [neural controller](#neural-controller) works differently.
 
 - **Gate order** comes from the hints. The camera measures the exact position of each gate.
 - **Own position** comes from the PX4 estimator. By default it uses simulated GPS, IMU, magnetometer, and barometer.
@@ -117,6 +123,7 @@ PX4 settings, and the body size used by the referee come from the parts table in
 | Motor to motor | 220 mm diagonal, 5-inch propellers |
 | Thrust-to-weight ratio | 8.5, from a bench test of a 2207 1950KV motor on 6S |
 | Camera | 640 × 480 at 30 Hz, 120° fisheye lens, tilted up 25° |
+| Camera with `camera:=wide` | 640 × 480 at about 80 Hz, 155° fisheye lens, tilted up 50°, for the neural controller |
 
 The part masses and the propeller torque are estimates, not measurements of a real drone. The simulated camera sits 4 cm in
 front of the lens of the 3D model, so that the propellers stay out of the image.
@@ -225,6 +232,8 @@ To race again, stop `sim` with Ctrl+C and start it again, so the drone returns t
 | `laps:=2` | `1` | number of laps |
 | `track:=<name>` | `a2rl` | a [custom track](#custom-tracks); pass the same value to `sim` |
 | `vision:=false` | `true` | read gate positions from the track file, for debugging |
+| `pilot:=<weights>` | none | fly with the [neural controller](#neural-controller); `speed`, `max_accel`, and `vision` then have no effect |
+| `position:=camera` | `simulator` | only with `pilot`: find the position with the camera and the IMU; needs `camera:=wide` in `sim` |
 
 Run `./dronectl help` for all commands. The command-line output is in Indonesian.
 
@@ -262,7 +271,11 @@ shutter are not simulated.
 ```sh
 ./dronectl sim camera:=wide realism:=camera                             # terminal 1
 ./dronectl race pilot:=models/pilot_fast.pt position:=camera            # terminal 2
+./dronectl view                                                         # optional: camera image with the corners it finds
 ```
+
+With the Gazebo window open, the race looks about half as fast as it is, because the wide camera is heavy to render. The
+times below are simulation time.
 
 A small neural network (three layers of 64 neurons) commands the four motors directly, 125 times per second, instead of
 following a planned path. It follows the controller of [MonoRace](https://arxiv.org/abs/2601.15222). PX4 only does the
@@ -271,13 +284,18 @@ cannot stop it from racing speed inside the hall.
 
 With `position:=camera` the drone finds its own position with only the camera and the IMU, as in MonoRace:
 
-1. `corner_finder.py` cuts out the part of the image where the next two gates should be. GateNet, a small U-Net, marks the
+1. `corner_finder.py` cuts out the part of the image where the nearest two gates should be. GateNet, a small U-Net, marks the
    pixels that belong to a gate frame. The corners are the points where the straight edges of that mask cross.
 2. `estimator.py`, a Kalman filter, combines the corners with the IMU. Each image corrects the position at the moment it was
    taken, and the IMU data since then brings the result up to the present.
 
 The camera is a second one (`camera_wide.yaml`): 155° × 116°, tilted up 50°, about 80 images per second. The drone knows
 its start position and the exact position of every gate. PX4 still uses GPS, but only for the takeoff and the landing.
+
+![The drone's camera image with gates 6 and 3 outlined in green and yellow][neural-view]
+
+_`./dronectl view` during a race. Green marks the opening, yellow the outside of the frame. A corner without a mark was not
+found. At most two gates are marked, because the drone reads only the nearest two._
 
 Races with the [realistic camera](#realistic-camera) (30 December 2026):
 
@@ -553,6 +571,7 @@ Project Link: [https://github.com/AbdillahHamzahAli/autonomus-drone](https://git
 [license-url]: https://github.com/AbdillahHamzahAli/autonomus-drone/blob/main/LICENSE
 [demo]: images/demo.webp
 [how-it-works]: images/how-it-works.png
+[neural-view]: images/neural-view.webp
 [drone]: images/drone.png
 [ROS2-shield]: https://img.shields.io/badge/ROS_2_Jazzy-22314E?style=for-the-badge&logo=ros&logoColor=white
 [ROS2-url]: https://docs.ros.org/en/jazzy/

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from drone_racing.capture_dataset import gate_mask
+from drone_racing.corner_finder import COLORS, draw_corners
 from drone_racing.gate_pose import load_camera
 from drone_racing.quadgate import aim, corner_points, find_corners, visible_gates
 from drone_racing.track import Gate
@@ -48,3 +49,13 @@ def test_only_gates_in_the_image_are_used():
     looking_ahead = np.array([[0.0, 0, 1], [-1, 0, 0], [0, -1, 0]])
     behind = Gate([-5.0, 0, 1.5], 0.0)
     assert visible_gates([FAR, behind, GATE], CAMERA, np.array([0, 0, 1.5]), looking_ahead) == [2, 0]
+
+
+def test_drawing_skips_corners_that_were_not_found():
+    image = np.zeros((480, 640, 3), np.uint8)
+    corners = np.full((2, 8, 2), np.nan)
+    corners[0, :3] = [[100, 100], [200, 100], [200, 200]]       # sudut lubang keempat tidak ditemukan
+    drawn = draw_corners(image, [4, 5], corners)
+    assert tuple(drawn[100, 100]) == tuple(drawn[100, 150]) == COLORS[0]
+    assert not drawn[195:, :190].any() and not drawn[:, 300:].any()
+    assert not image.any()
