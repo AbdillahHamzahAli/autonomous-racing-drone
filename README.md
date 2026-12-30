@@ -79,17 +79,18 @@
 <!-- ABOUT THE PROJECT -->
 ## About The Project
 
-![Left: the drone flying an outdoor track with orange gates, seen from behind. Right: its camera with the detected gate corners][demo]
+![Left: the drone racing through purple gates in an indoor hall, seen from behind. Right: its camera image with the detected gate corners][demo]
 
-_Recorded on an earlier outdoor track that has since been replaced by the indoor arena. A race at `speed:=8.0 max_accel:=8.0` without GPS (`nav:=vio`). Left: the recorded flight replayed with a camera behind the
-drone, and a map of the flown path. Right: the drone's camera with the gate corners found by YOLO._
+_One lap with the [neural controller](#neural-controller) at real speed: 6.9 s from the first gate to the last, up to 32 m/s. Left:
+the recorded flight replayed with a camera behind the drone, and a map of the flown path. Right: the drone's own camera with
+the gate corners found by GateNet._
 
-The drone is **not told exactly where the gates are**. It knows the order of the gates, their
+With the default racer, the drone is **not told exactly where the gates are**. It knows the order of the gates, their
 [rough positions](#indoor-arena), and how large the opening is (1.5 m). It takes off, finds the gates with its camera,
 measures where they really are while flying, and plans a smooth path through each one.
 
-There is also a faster [neural controller](#neural-controller) that commands the motors directly and reaches 32 m/s. It does
-know the exact position of every gate.
+The [neural controller](#neural-controller) in the video is faster and commands the motors directly. It does know the exact
+position of every gate.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
