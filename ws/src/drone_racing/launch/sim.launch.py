@@ -21,7 +21,7 @@ PX4_ENV = {
     'PX4_GZ_MODELS': str(PROJECT / 'sim/models'),
     'PX4_SIM_MODEL': f'gz_{drone.MODEL}',
     'PX4_SYS_AUTOSTART': '4001',           # airframe x500 sebagai dasar, ditimpa oleh drone.px4_params()
-    'PX4_GZ_FOLLOW_OFFSET_X': '-0.9', 'PX4_GZ_FOLLOW_OFFSET_Y': '-0.9', 'PX4_GZ_FOLLOW_OFFSET_Z': '0.8',
+    'PX4_GZ_NO_FOLLOW': '1',               # kamera jendela Gazebo diatur chase_view.py
     'PX4_PARAM_UXRCE_DDS_SYNCT': '0',      # timestamp PX4 = waktu simulasi, sama dengan gambar kamera
     'PX4_PARAM_NAV_DLL_ACT': '0',          # boleh terbang tanpa ground station
     'PX4_PARAM_SENS_GPS0_DELAY': '0',      # GPS simulasi tidak terlambat (bawaan PX4: 110 ms)
@@ -100,7 +100,8 @@ def setup(context):
         additional_env={**PX4_ENV, **drone.px4_params(), **NAV_MODES[nav]}, output='screen', on_exit=Shutdown())
     running = [gazebo, px4]
     if not headless:
-        running.append(ExecuteProcess(cmd=['gz', 'sim', '-g', '-v1'], output='log'))
+        running += [ExecuteProcess(cmd=['gz', 'sim', '-g', '-v1'], output='log'),
+                    ExecuteProcess(cmd=['python3', '-m', 'drone_racing.chase_view', f'{drone.MODEL}_0'], output='screen')]
 
     return [
         make_world,

@@ -223,6 +223,9 @@ The trained detector is included in `models/gate_pose.pt`, so no training is nee
 ./dronectl view     # optional: camera image with detections
 ```
 
+The Gazebo window follows the drone from behind. The distance is set by `BACK` and `UP` in
+`ws/src/drone_racing/drone_racing/chase_view.py`.
+
 To race again, stop `sim` with Ctrl+C and start it again, so the drone returns to the start.
 
 | `race` argument | Default | Meaning |
