@@ -10,7 +10,7 @@ export PROJECT_DIR=/project
 
 # USER tetap + loopback: tanpa ini gz-transport bisa memilih interface VPN dan data tidak mengalir
 export USER=${USER:-ros}
-export GZ_PARTITION=${GZ_PARTITION:-autonomus_drone}
+export GZ_PARTITION=${GZ_PARTITION:-autonomous_racing_drone}
 export GZ_IP=${GZ_IP:-127.0.0.1}
 export ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}
 
