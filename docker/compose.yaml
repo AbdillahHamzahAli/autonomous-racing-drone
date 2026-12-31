@@ -1,4 +1,4 @@
-name: autonomus-drone
+name: autonomous-racing-drone
 
 services:
   drone:
@@ -6,7 +6,7 @@ services:
       context: .
       args:
         JOBS: ${BUILD_JOBS:-4}
-    image: autonomus-drone:jazzy-px4
+    image: autonomous-racing-drone:jazzy-px4
     user: "${ROS_UID:?Pakai ./dronectl}:${ROS_GID:?Pakai ./dronectl}"
     network_mode: host
     ipc: host

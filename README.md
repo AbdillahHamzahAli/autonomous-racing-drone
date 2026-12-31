@@ -12,11 +12,11 @@
 <!-- PROJECT LOGO -->
 <br />
 <div align="center">
-  <a href="https://github.com/AbdillahHamzahAli/autonomus-drone">
+  <a href="https://github.com/AbdillahHamzahAli/autonomous-racing-drone">
     <img src="images/logo.png" alt="Logo: a quadcopter flying through a purple gate" width="80" height="80">
   </a>
 
-<h3 align="center">Autonomus Drone</h3>
+<h3 align="center">Autonomous Racing Drone</h3>
 
   <p align="center">
     A simulated racing drone that finds and flies through gates on its own, using one front camera.
@@ -26,9 +26,9 @@
     <br />
     <a href="#about-the-project">View Demo</a>
     &middot;
-    <a href="https://github.com/AbdillahHamzahAli/autonomus-drone/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
+    <a href="https://github.com/AbdillahHamzahAli/autonomous-racing-drone/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
     &middot;
-    <a href="https://github.com/AbdillahHamzahAli/autonomus-drone/issues/new?labels=enhancement&template=feature-request---.md">Request Feature</a>
+    <a href="https://github.com/AbdillahHamzahAli/autonomous-racing-drone/issues/new?labels=enhancement&template=feature-request---.md">Request Feature</a>
   </p>
 </div>
 
@@ -192,8 +192,8 @@ Everything runs inside one Docker container, so ROS 2, Gazebo, and PX4 do not ne
 
 1. Clone the repo
    ```sh
-   git clone https://github.com/AbdillahHamzahAli/autonomus-drone.git
-   cd autonomus-drone
+   git clone https://github.com/AbdillahHamzahAli/autonomous-racing-drone.git
+   cd autonomous-racing-drone
    ```
 2. Build the image. This compiles PX4 and only needs to be done once.
    ```sh
@@ -492,7 +492,7 @@ not need one.
 - [ ] Flying fast with gate positions that are slightly wrong
 - [x] Flight without GPS
 
-See the [open issues](https://github.com/AbdillahHamzahAli/autonomus-drone/issues) for proposed features and known issues.
+See the [open issues](https://github.com/AbdillahHamzahAli/autonomous-racing-drone/issues) for proposed features and known issues.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -515,8 +515,8 @@ issue with the tag "enhancement".
 
 ### Top contributors:
 
-<a href="https://github.com/AbdillahHamzahAli/autonomus-drone/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=AbdillahHamzahAli/autonomus-drone" alt="contrib.rocks image" />
+<a href="https://github.com/AbdillahHamzahAli/autonomous-racing-drone/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=AbdillahHamzahAli/autonomous-racing-drone" alt="contrib.rocks image" />
 </a>
 
 
@@ -539,7 +539,7 @@ their terms before using this project in closed-source or commercial work.
 
 Hamzah Ali Abdillah - [@AbdillahHamzahAli](https://github.com/AbdillahHamzahAli)
 
-Project Link: [https://github.com/AbdillahHamzahAli/autonomus-drone](https://github.com/AbdillahHamzahAli/autonomus-drone)
+Project Link: [https://github.com/AbdillahHamzahAli/autonomous-racing-drone](https://github.com/AbdillahHamzahAli/autonomous-racing-drone)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -562,16 +562,16 @@ Project Link: [https://github.com/AbdillahHamzahAli/autonomus-drone](https://git
 
 
 <!-- MARKDOWN LINKS & IMAGES -->
-[contributors-shield]: https://img.shields.io/github/contributors/AbdillahHamzahAli/autonomus-drone.svg?style=for-the-badge
-[contributors-url]: https://github.com/AbdillahHamzahAli/autonomus-drone/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/AbdillahHamzahAli/autonomus-drone.svg?style=for-the-badge
-[forks-url]: https://github.com/AbdillahHamzahAli/autonomus-drone/network/members
-[stars-shield]: https://img.shields.io/github/stars/AbdillahHamzahAli/autonomus-drone.svg?style=for-the-badge
-[stars-url]: https://github.com/AbdillahHamzahAli/autonomus-drone/stargazers
-[issues-shield]: https://img.shields.io/github/issues/AbdillahHamzahAli/autonomus-drone.svg?style=for-the-badge
-[issues-url]: https://github.com/AbdillahHamzahAli/autonomus-drone/issues
-[license-shield]: https://img.shields.io/github/license/AbdillahHamzahAli/autonomus-drone.svg?style=for-the-badge
-[license-url]: https://github.com/AbdillahHamzahAli/autonomus-drone/blob/main/LICENSE
+[contributors-shield]: https://img.shields.io/github/contributors/AbdillahHamzahAli/autonomous-racing-drone.svg?style=for-the-badge
+[contributors-url]: https://github.com/AbdillahHamzahAli/autonomous-racing-drone/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/AbdillahHamzahAli/autonomous-racing-drone.svg?style=for-the-badge
+[forks-url]: https://github.com/AbdillahHamzahAli/autonomous-racing-drone/network/members
+[stars-shield]: https://img.shields.io/github/stars/AbdillahHamzahAli/autonomous-racing-drone.svg?style=for-the-badge
+[stars-url]: https://github.com/AbdillahHamzahAli/autonomous-racing-drone/stargazers
+[issues-shield]: https://img.shields.io/github/issues/AbdillahHamzahAli/autonomous-racing-drone.svg?style=for-the-badge
+[issues-url]: https://github.com/AbdillahHamzahAli/autonomous-racing-drone/issues
+[license-shield]: https://img.shields.io/github/license/AbdillahHamzahAli/autonomous-racing-drone.svg?style=for-the-badge
+[license-url]: https://github.com/AbdillahHamzahAli/autonomous-racing-drone/blob/main/LICENSE
 [demo]: images/demo.webp
 [how-it-works]: images/how-it-works.png
 [neural-view]: images/neural-view.webp
